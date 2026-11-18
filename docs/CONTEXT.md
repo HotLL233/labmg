@@ -5,11 +5,15 @@
 
 ## 1. 这是什么
 
+2026-11-17已生成完整Art原生Windows本地测试包与源码交接包，见LOCAL_HANDOFF_PACKAGE_20261117.md；它们在忽略的artifacts/内，Git仅同步源码。下方“未打包”是11月14日阶段记录，不代表最新本地交付；未正式发布或升级NAS。
+
+2026-11-14按授权及UI_施工卡21完成Art原生功能页/按钮/入口实现，下方历史只读限制不再作为本轮范围。实际验收与未验边界见UI_ART_NATIVE_CAPABILITIES.md；独立空白预览127.0.0.1:3012/next/、API3013、专用PG63232，仅回环，admin首次自设密码。旧源码仅留合同/回归，未打包发布或升级NAS。
+
 LabOS —— 实验室样品与物资管理系统，本地部署。
 
 - 后端：Node 原生 `http.createServer` + 自写路由，**无框架**。入口 `src/server.js`。
 - 数据库：PostgreSQL。`src/database.js` 是把 SQL 方言翻译成 PG 的适配层。
-- 前端：原生 JS，**无构建步骤**，`index.html` 里顺序加载 14 个 `<script>` 和 8 个 `<link>`。
+- 原前端：原生 JS，无构建步骤；独立Art迁移前端在`frontend/`，不得混淆两者的验证／交付范围。
 - 版本号：看 `package.json`，不要猜。
 
 ## 2. 命令（只用这几条）
@@ -20,6 +24,8 @@ LabOS —— 实验室样品与物资管理系统，本地部署。
 | `npm run verify` | check + UI 审计，**交付前必跑** | 无 | 秒级 |
 | `npm run verify:strict` | 同上 + 严格模式（目标是否达成） | 无 | 秒级 |
 | `npm run dev` | 本地开发（`--watch`） | 需 PG 在跑 | 常驻 |
+| `npm --prefix frontend run build` | 独立Art前端类型检查＋构建 | 先按frontend锁文件安装依赖 | 秒级 |
+| `npm --prefix frontend run dev` | Art迁移入口`/next/` | 仅指向隔离API | 常驻 |
 | `npm test` | 全量测试 | **需 `LABOS_TEST_DATABASE_URL`** | 分钟级 |
 
 **`npm test` 没有 `LABOS_TEST_DATABASE_URL` 会 78 项失败**，那是环境缺变量，不是代码坏。没有这个变量就别跑，也不要在报告里写"测试通过"。
@@ -76,6 +82,9 @@ styles.css → material.css → material-scan.css → tokens.css
 5. **一次只做一件事。** 一个任务 = 一处改动 = 一条可断言的验证结果。禁止"顺手把相关的也改了"。
 6. **不要改版本号、不要改 `scripts/package*.ps1`、不要新增依赖。**
 7. **不确定就停下来问**，不要用"我理解你的意思是…"替人做决定。
+
+2026-11-01用户批准Art迁移一期，仅`frontend/`允许独立Vue依赖与构建；
+后端与旧UI限制不变，范围及验证见`UI_ART_MIGRATION.md`／施工卡17。
 
 ## 6. 交付格式
 

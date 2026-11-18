@@ -1393,3 +1393,225 @@ root核对官方同run证据、原7资产ID／字节不变、四门禁及完整�
 新参考ui-material-operations.html九档451检查／78图、SHA2567543811719b5aee4090fb3728a66b4533bf099aebc52cbac3e7fe68521badc6c。原shadcn稿f16b838e…98413字节未变。新合成预览localhost:3003、labos_ui_material_preview和独立runtime已启动，PG仅127.0.0.1:60884；既有服务和NAS不动。只读预览正常登录／注销，未写业务；凭据不入文档。保留服务，停止脚本核验进程与PG身份，不删除数据。
 
 最后普通verify PASS4.6s（JS4.5／UI0.2）、strict PASS4.9s（JS4.5／UI0.2／严格0.2）及diff检查通过。源码交付使用feature/v0.14.10-material-workspace，不创建tag／Release或合入发布基线；正式源码ZIP、双架构镜像／TAR和容器／云端门禁未执行。本轮为候选开发，继续0006/schema8及4直接依赖；未接日常数据、NAS、实体设备、原生缩放或生产升级。最终源码／远端以Git收尾核对为准。
+
+## 2026-11-01：Art Design Pro迁移一期
+
+用户先指定Gitee lingchen163/art-design-pro克隆到项目新目录，再询问功能移植可行性，评估后明确“开始迁移”。原克隆保持artifacts/references/art-design-pro、main@6b6d781不变；从LabOS ec4e8f4建立feature/art-ui-migration，先补施工卡17，在受主仓库管理的frontend导入上游基础、许可和独立锁文件，没有复制嵌套.git或改变主依赖／原src／数据库。此前旧UI“无构建”决定仅在新目录例外，业务版本仍0.14.10，不创建发布或移动main／develop。
+
+本期只接登录／初始化／会话恢复／真实注销、物资信息库与库存只读主路径，沿用Art路由侧栏、查询和表格。保留同源Cookie、权限与金额脱敏、原分页条件、厂家批次、实验室字段、完整备注、批次流水／单件和旧原单二维码hash。移除演示业务入口和外部Mock配置，不把未迁移写流程或原商城商业页面称已接入；正式源码包与镜像链仍未包含该前端。
+
+首构建补齐漏导的上游插件／DOM iterable类型，后续编译发现常量v-model并改为更新原响应对象；仅注册实际需要的ripple，移除未使用的全局高亮注册，主JS从约1.35MB降至约376.5kB。真实浏览器首轮因上游自动导入插件假设cwd而异常，按身份停止失败测试树，改为从frontend目录启动真实Vite CLI。第二轮发现colspan=1被误判合并行，修复集中字段标签；第三轮补手机到桌面后的实际菜单展开步骤；第四轮发现Tooltip覆盖导航ARIA，去掉冲突。随后独立目视又查出零宽侧栏使关闭按钮出界，改为固定屏内位置及44px，并补断言。
+
+后续金额断言误把amountBasis元数据当金额、重新登录恢复详情后的列表按钮定位、空后页自动恢复与全局本地路由拦截链的夹具假设均更正，未修改后端权限或隐藏失败。最终独立browser-final4.tap为真实PG18.4＋Edge57检查／12PNG、0脚本异常和外网请求，九档、长文本、初始化、Cookie／会话、只读、注销和受控网络异常通过。新前端typecheck／build和相关117项通过；当前39文件完整串行回归执行中，400受控输入已记录before，不提前认定整轮或设备／容器／NAS通过。
+
+本机新前端以npm run dev在127.0.0.1:3006运行，代理既有隔离合成3003 API，不接日常库。停止脚本按启动脚本／进程身份核对，只停新前端，不删除数据或停止原API／PG。新源码、锁与许可均可跟踪，node_modules／dist及证据留artifacts不提交；当前尚未提交／推送，没有发布tag或NAS部署。最终回归及状态在后续收尾记录补充。
+
+## 2026-11-01：Art迁移一期本机验收收尾
+
+39文件完整执行node --test --test-reporter=tap --test-concurrency=1 tests/*.test.js，358项／355通过／0失败取消／3 Docker条件跳过，619142.2039ms。跳过是两项Docker CLI不可用及一项没有预装匹配应用镜像的条件，不是浏览器跳过；五份Edge套件均实际运行。整轮400份受控输入摘要逐项相同，full-final.tap、source-before／after.json保留，旧src、主package／lock、SQL迁移与部署文件均未改变。
+
+目视原整轮PNG发现目录详情和抽屉截图抓到收放动画，补等待稳定、菜单实际边界与焦点断言，独立58／59检查通过后继续检查出手机数量标签被组件默认右对齐；只在新CSS手机td声明增加important，补三档左对齐断言。最终重新typecheck／build通过，browser-mobile-final.tap为62检查／12PNG、0脚本异常与外网请求，art-ui-layout-jjeak5保留最终截图；只补两文件，未冒称CSS补修后重跑完整358。受控网络拦截不是实际服务故障，原所有失败／中间通过不累计计数。
+
+verification.json断言完整结果、400摘要、补修两文件范围、上游许可及锁文件同字节、克隆clean和无嵌套Git；实际PG18.4的60884临时测试库remaining0。新3006/next、原根UI代理及匿名API0.14.10均核对，前端和既有合成API／PG保留；无NAS、日常库、设备、正式容器或公开发布。普通／严格verify在截图补验前分别PASS4.7s／5.3s，收尾再执行，以最终日志为准。仍是feature本机未提交／推送候选，main／develop与旧发布不变；新前端正式打包链及后续业务写流程另期。
+
+后续目视补充：上文“最终62”是当时阶段结果，当前以browser-layout-final.tap的74检查／12图替代。定位Art的.el-button--default固定important高度会裁掉多行物资名称，部分默认控件也压过手机尺寸；仅在新CSS定域覆盖名称自然高度／行高及手机输入、选择、刷新／页签尺寸，保留桌面其他默认按钮。新增九档文字／按钮／单元格包含关系和三档手机44px断言，重新类型／构建及74专项通过，0脚本异常及外网请求；未改变其他产品源码，也未补称重新执行358整轮。旧62、动画截图与中间构建保留，最终两文件差异由verification.json明确列出。
+
+最终普通verify PASS4.0s（JS3.9／UI0.1）、strict PASS4.5s（JS4.1／UI0.2／严格0.2），git diff --check通过。verification.json再次实际核对PG临时库0、新旧HTTP入口和匿名API，74专项证据为art-ui-layout-vjUzEu；最终手机长名称、字段对齐与抽屉图已目视检查。测试使用同源临时API／随机库，原合成3003和新127.0.0.1:3006均保留；源码尚未提交／推送或发布。
+
+## 2026-11-01：原版Art源码参考包
+
+用户要求“将克隆过来的源码打包一下，我安装看一下原版的”。只对未修改的Gitee main@6b6d781生成参考资料，不混入frontend迁移目录。通过Git archive导出art-design-pro/，并在ZIP根部额外添加README_INSTALL.zh-CN.md与start-original.ps1；保留完整395源码、环境文件、pnpm锁和MIT许可，不含.git、node_modules、dist或业务运行数据。
+
+首次逐blob校验发现本机core.autocrlf使归档行尾转换，原失败归档留cache；仅对archive命令临时禁用转换，不改Git配置或原克隆。原版默认代理外部Mock，辅助说明另要求127.0.0.1:3007及无痕／独立浏览器、仅演示账号，启动脚本不自动开浏览器；隐私说明调整前的归档也保留，不覆盖历史。
+
+最终artifacts/packages/art-design-pro-original-20261101-6b6d781/art-design-pro-original-6b6d781.zip为1306587字节，SHA256 eb6ebc71ad32aed6cef05fdf868db6cf9de81ad197163cbd5471e4a7c07b4418。395份源码Git blob与两辅助文件均核对、脚本AST检查通过，manifest和SHA256SUMS同目录；未执行原版依赖安装、构建或在线登录，不借用迁移版验收。现有源码、业务版本、运行服务与NAS保持。
+
+最终ZIP另解压到cache下新建的extract-check目录，395文件及原始隐藏配置存在、package确为art-design-pro，辅助脚本127.0.0.1／3007／strictPort且不含自动open参数，整包摘要与manifest一致。extraction-verification.json保留；普通verify PASS4.2s（JS4.1／UI0.1）、strict PASS4.1s（JS3.8／UI0.1／严格0.2）。静态门禁不执行原版构建或数据库测试，本轮不安装／启动原版，也不向外部Mock提交登录。
+
+## 2026-11-02：原版Windows运行包与Docker构建部署包
+
+用户进一步要求生成安装包或Docker镜像供自行部署／安装测试，延续原版请求，不改当前LabOS迁移代码。核实本机无Docker CLI；Podman5.8.3没有machine和connection，info无法连接，未擅自初始化WSL虚拟机。选用可本机实际运行的Windows免安装包，并附NAS可构建的轻量上下文，不假称已生成Linux镜像TAR。
+
+将原版Git快照以关闭自动行尾转换的archive隔离到art-original-app-20261102/source，pnpm11.25.0按原锁安装772依赖、忽略安装生命周期；默认完整build首次在类型检查阶段内存不足退出134。日志保留，随后直接Node限制堆1024／半空间16运行vue-tsc通过；外部Vite配置只将Terser和样式worker设为1、构建堆1536，生产构建成功，未手改业务源码。prepare逐395份Git blob证明原版文件全部不变、原克隆clean；394编译文件8532081字节。
+
+Node24.18.0官方WindowsZIP和node.exe均与nodejs.org SHASUMS256相符，运行时LICENSE取自核验后的官方分发包；初尝试单独LICENSE／GitHub下载失败后未冒用不完整文件。附上游MIT以及772构建依赖／749份实际声明文件和清单，不把收集当完整法律或安全审计。增加只读静态服务、健康检查和GET／HEAD／MIME／路径边界，不代理本地API或Cookie，不接数据库；Windows入口完整引用自带node.exe，Docker用非root／只读／drop-cap及独立3007:8080。
+
+真实CMD在带空格目录、移除系统Node和npm的PATH启动后26检查全部通过，桌面与手机原版登录页加载、公开演示预设正常拖动本地滑块后真实Mock登录到首页，0本地资源HTTP错误／未捕获JS异常。测试不读取或输入用户真实凭据，未保存会话令牌；新浏览器会话退出、仅本轮进程树停止，其他服务不重启。原版应用样式和演示业务保持，不按迁移版施工规则重画。
+
+Windows ZIP为40788070字节／1151文件，SHA256 fd272aae95ab61b80caab406c4ee4f9f6544ac79398ec8dfc5ee39f6d50ce065；Docker ZIP5132471字节／1152文件，SHA256 0f64622e5d3e25369b31465bee9fa6f71afb98a01f4429a6afb8b01ef7c3f6f6。两包逐条路径和SHA256核对，包含隐藏.dockerignore；实际解压两包后，从Windows ZIP解压出的目录再执行相同26检查和演示登录，结果不累计为52。manifest／SHA256SUMS在artifacts/packages/art-design-pro-original-app-20261102-6b6d781/，完整证据在对应cache。
+
+Docker官方Node文档用于选定24.22.2-alpine3.23基础标签，直接Registry token请求超时；本机没有实际拉取、构建、导出或启动Linux镜像。仅YAML解析和上下文检查，NAS／ARM64／其他Windows设备／全量原版业务未验；登录及部分资源仍需外网Mock，包内明确只供演示、不用真实账号或数据。没有修改LabOS运行代码、版本、既有原版源码包或发布资产，也未提交／推送／部署NAS。
+
+收尾LabOS普通verify PASS4.5s（JS4.3／UI0.2）、strict PASS4.8s（JS4.4／UI0.3／严格0.2），仅静态门禁；git diff --check及原src／package／迁移／部署文件差异检查通过。两ZIP整包摘要再次与manifest核对，1151／1152文件解压完整；原克隆仍clean，3007测试进程已关闭。未配置业务测试数据库、不借用旧业务整轮充当本次原版或容器验收。
+
+## 2026-11-02：官方Art最新版参考部署、无示例二开与迁移二期
+
+用户授权按官方数据部署最新版、清示例后将LabOS功能移植到Art。官方GitHub API与Git远端核实最新稳定Release v3.0.2（2026-03-15），main f3aaf58eec1a0e988f162352c33862327a484f95（2026-06-01）。独立克隆、关闭单次archive行尾转换后导出运行副本，395文件逐Git blob不变；与原Gitee固定树仅侧栏一处不同，锁相同。将该修复合入frontend，保留原手机断点及详情高亮。原克隆、用户精简副本、旧ZIP及发布标签不动。
+
+官方运行参考使用生产构建，回环127.0.0.2:3008。首次开发启动出现Go VirtualAlloc1455，生产构建768／1024堆均失败，最终1536堆、Terser及样式单worker通过；原版类型检查1024通过。失败日志保留，不把配置调资源当原业务源码修改。独立浏览器实际正常拖动滑块并用原版公开演示预设登录成功，桌面／手机截图、本地资源与未捕获脚本异常检查通过；没有使用或保存真实业务账号、Cookie或密码。
+
+二开实际移除24份遗留Mock、未注册示例路由、假通知／聊天和旧模板升级代码，删除前备份到忽略缓存；清空快捷入口／全局演示组件及相关功能开关。新增真实申报列表、整单验收待办、领用记录及只读详情，复用Art组件、同源Cookie、查询分页与真实能力。验收只查已提交整单及后端进度；领用不虚构日期过滤，未记账状态不冒充零金额入账。各详情返回保留筛选与条数，不把只读路径当写入闭环。
+
+第一次浏览器使用旧专用PG被拒绝连接，创建本轮独立PG18.4，仅127.0.0.1:57690，精确cache/postgres/data。页面等待夹具曾提前读旧列表；新手机详情进一步捕获共享ArtTable首次带数据挂载时标签缺失，追踪ref仍未解决，保留失败DOM／图／日志。最终仅在该表根监听结构变化、不监听属性，复用同一表DOM覆盖列表、历史与业务详情，未增加全局观察器。最终统一5文件串行专项15项全部通过，含真实PG＋Edge82检查／15PNG、9档及低高度，0脚本异常／外部请求；测试临时库remaining0。早期轮次、旧358／74及82不重复计数。
+
+空白预览验收发现旧后端启动会自动补7条通用示例。server.js仅增加LABOS_SEED_DEMO=0 opt-out条件，默认兼容、不删任何已有数据；真实PG测试覆盖关闭、重启保持空、保留已有记录及默认仍插7条。仅在本轮独立labos_art2_preview核实专用实例、库名、users=0及精确7条自动示例后事务删除，不重置序列、不触碰一期／日常／NAS库。33表计数确认28表为空，5类配置表保留。二开真实初始化页无预设密码，桌面／手机、无外部请求／脚本异常验证通过。
+
+最终二开入口127.0.0.1:3009/next/、同源API3010均仅回环；API由本轮启动预加载收窄监听，不修改产品默认监听行为。第一次预加载使用Windows反斜杠在NODE_OPTIONS中被解释为转义，修正前日志保留，改正斜杠后运行；按进程身份管理脚本和private配置均在artifacts/cache/art-official-20261102/，服务保留供用户初始化。原版使用不同回环地址，避免业务Cookie发送到外部演示Mock。
+
+最终原版与二开类型／生产构建通过；普通verify PASS3.5s（JS3.3／UI0.1），strict PASS3.9s（JS3.6／UI0.1／严格0.1）。51份旧受控文件中仅server.js一行条件改变，依赖／SQL迁移／schema与打印不变。源码仍为feature/art-ui-migration、业务0.14.10候选；未跑整站完整套件、容器／NAS／生产升级、实体设备／原生缩放或发行依赖／许可全审计，未提交推送／打tag／Release。申报写入、批量验收、到货附件、发放、打印及其他模块继续走旧UI；迁移矩阵、施工卡18及未发布记录同步，未称全站迁移完成。
+
+## 2026-11-13：Art二开群晖离线测试交付
+
+用户要求打包后自行部署群晖。核实C:/labmg、feature/art-ui-migration及0.14.10候选，保留用户原版目录和脏工作树，不改旧标签、正式发行脚本或NAS。旧打包链不收frontend且产品服务不提供/next/，本轮补两条精确静态映射及独立PG回归，API和旧根入口不变。重新完成Art类型／生产构建，产物只复制忽略的payload。
+
+本机docker不可用、Podman无machine、WSL无发行版，未安装虚拟机或借NAS构建。验证既有0.14.9双架构TAR及全部blob／层，确认运行依赖锁仅根版本两处不同后复用Linux层，增加当前864文件应用／Art／许可来源层；不遮蔽node_modules、不伪称dirty HEAD为冻结源码。应用／PG18／Caddy均独立tag，应用labos:art-test-20261113-8f37a28966a1，payload与双TAR完整摘要保留manifest。交付artifacts/packages/labos-art-test-20261113/的双架构ZIP，默认3102／8545、新runtime／https、seed=0、admin首次设密，不清已有库或复用生产.env。
+
+独立PG18.4仅回环62321，6文件专项16/16通过，含Edge82检查；双TAR独立重读2060断言，两ZIP逐entry摘要与4空挂载目录验证通过。最终amd64 TAR解出应用层后，Windows Node24与产品HTTP（无Vite）31检查／12PNG通过：空用户／业务表、真实设密／注销再登录、五页桌面手机和旧界面、0外部Mock／脚本错误，截图已抽查。不把Windows或结构证据当作Linux容器运行，也不与82或历史整轮相加。普通verify PASS3.8s、strict PASS4.2s及git diff --check通过。
+
+保留锁CRLF比较失败副本、Windows夹具清理顺序EPERM、旧UI误用空#app等待失败；修正夹具重验，不改已冻结镜像内容。未执行docker load／容器／群晖／ARM64运行、HTTPS／持久化／全量业务或依赖安全审计，未发布推送或自动部署。未迁移写入与其他模块仍走旧UI，范围不扩大。
+
+最终以已安装YAML解析器复核实际部署配置，两ZIP整包及包内YML摘要和864冻结输入不变。核实专用PG身份后清理首次失败夹具遗留的1个合成库，remaining=0并fast停止，62321无监听、旧预览不动；最后普通verify PASS3.2s、显式UI审计9/0/0。外部部署需独立／无痕浏览器，避免同NAS IP跨端口Cookie互相影响。
+
+## 2026-11-13：按ui-design技能进行Art布局评审
+
+用户要求分析布局与UI、参考此前开源项目，随后明确使用技能。读取本地ui-design技能与施工卡17-19，结合当前Art源码、最近打包的本机截图和固定官方f3aaf58组件进行只读审查；商业商城没有本轮业务页证据，不把公开通用组件说成商城源码，也不把旧来源记录说成线上最新版。
+
+新增UI_ART_LAYOUT_OPTIMIZATION_PLAN.md和离线prototypes/ui-art-workbench.html。方案指出空态裁切、手机筛选/账户争宽、桌面等分条件换行、重复标题、详情稀疏及窄断点突变；建议按空态、工作面密度、扫描细节分批确认施工。参考稿仅合成五列表与分组只读详情，原生本地筛选、分页、返回、全文、抽屉/账户和空/加载/失败状态，不接业务或鉴权请求。
+
+保留生产frontend/src、src/public、现行施工卡、历史参考、版本、测试包和NAS。项目普通verify PASS5.6s、strict PASS4.5s、显式UI审计9通过/0警告/0失败，diff检查无错误（既有server.js及新文件行尾警告）；这些静态门禁不验证原型或真实业务。
+
+原型补正平板按钮仅改aria无可见展开、错误日期隐藏后无法定位、手机起止范围分组、账户Escape焦点和短备注多余全文按钮；未将这些改到正式前端。最终Edge157.0.4341.46精确file入口八档串行104场景、1109/1109断言及162PNG通过，0脚本/控制台错误和远程请求，手机五页首记录约254.5px。报告cache/art-ui-layout-plan-20261113/run-RsE0m2/report.json；最终HTML首尾SHA256为2d89e36bc37d1a1e036976eef500098c5e7348c4bd0077fc501cd0982b48ae17。桌面/手机/低高度及最终日期/平板图已抽查，非人工逐张或全无障碍验收；浏览器已关闭。
+
+保留中间run-NLUmj2六项夹具失败（误将桌面表横滚用于手机卡片），及run-wX3CCc验证期间补焦点造成首尾摘要变化记录；最终固定文件和断点合同重跑，早期通过数不叠加。方向待用户确认，未跑生产构建/API/PG业务、原生缩放、设备、Docker/NAS/ARM64/HTTPS/持久化或全面无障碍检查，不写成正式UI已修复/部署。
+
+## 2026-11-13：Art工作台布局实施与Windows安装测试
+
+用户随后明确批准按方案实施并打包Windows本地测试版，新增施工卡20与方案第12节，接续上方仅评审阶段。维护目录C:/labmg、feature/art-ui-migration、业务0.14.10候选及0006/schema8保持；不回退既有脏文件，不改正式发布脚本、旧包、标签或NAS。
+
+完成72／64px单一账户顶栏、224／68px导航和平板实际展开、语义化渐进查询、生效条件轨、完整空态、手机满宽卡片、三／二／一列只读详情与备注／用途全文入口。日期反序先展开定位、不发请求；补日期组件CSS及320px日历宽度。独立只读复核发现手机短内容由el-scrollbar__view的inline-block缩宽，定域补100%并新增320／390断言；日历截图等待过渡结束。类型错误和中间失败日志保留，最终类型／构建通过；最终UI专项20/20（内含真实PG＋Edge110检查／18PNG），不与旧原型1109或其他轮次相加。库存七字段、身份／金额权限、真实分页返回及旧版写路径未删。
+
+新增每用户Windows安装器、自带Node24.18.0／PG18.4／CRT、回环监听和独立AppData数据，无预设密码、seed=0。开始／停止入口、归属校验、覆盖安装／卸载停机门禁与保留数据。首轮Inno误用SaveStringToUTF8File导致编译失败，改正确数组API并检查返回值；layout2实装进一步发现中文程序路径导致PG bootstrap编码错误，分离实验确认中文DataDir本身可用。仅打包副本四PG程序嵌入UTF-8 manifest解决，不动原归档、不依赖8.3／全局编码设置，强制Win10 1903+。ASCII诊断又发现pg_ctl已ready但继承pipe使execFileSync超时，改启动时文件FD、保留日志并显式psql UTF8；未扩大超时。
+
+旧失败目录／日志保留，每次用新build ID，不把失败包交付。菜单分组忽略/GROUP及catalog GET少解包一层均为夹具错误，修正后整轮重跑产品不改。layout3实际中文／空格路径安装105/105、41PNG：首次设密／真实Cookie、五页八视口／全部前端字节、旧根入口、重复启动、cscript停止、监听消失、重启持久化、运行中原目录覆盖安装、卸载保留和重装恢复通过。0脚本异常／资源失败／外部请求，EXE首尾摘要相同；最终安装实例已停止／卸载，合成数据／日志保留，未触碰日常库。
+
+最终EXE为artifacts/packages/labos-art-windows-0.14.10-20261113-layout3/labos-art-test-0.14.10-20261113-layout3-windows-x64-setup.exe，55389362字节、SHA256 aeb98c264ff4c1c4b519f5aeac1fcffee7a0bf73ad4acdda41435e623be9b4df；来源聚合43927d853b52537b5f03f74de1d3030548c554af0810c3ce8bc2c7927bf40586。独立核对116来源／5构建输入、内嵌manifest、四PG原始／变换摘要和PE资源、运行时许可及10枚Microsoft CRT有效签名通过。官方PG归档仅是计算SHA，不误称独立上游校验和；变换后的程序不称官方原字节。工作树为dirty快照，不称冻结提交。
+
+406份源／静态／测试／打包输入最终冻结后，完整串行369项／366通过／0失败取消／3 Docker环境条件跳过，531395.2282ms；摘要首尾不变，原日志artifacts/cache/art-ui-win-20261113/all-tests.tap。同轮Art真实PG＋Edge110检查／18图、0脚本异常／外部请求，报告targeted/art-ui-layout-Jku4SB/report.json；旧Workspace及其他浏览器亦实跑，Workspace报告workspace-layout-czFbbn。嵌套数字和首轮旧快照不相加。普通verify PASS4.7s、strict PASS4.8s、显式UI审计9/0/0。尚未公开发布／推送或升级NAS；未验其他实体电脑／Win10、原生缩放／全面无障碍、长期负载、容器／ARM64或生产升级，写入迁移范围不扩大。
+
+收尾另建空白开发预览`http://127.0.0.1:3006/next/`、同源API3007与独立库，仅回环，PG63232仍原进程。辅助脚本首轮错误来自PS7.7 JSON将日期解析为DateTime及UTC／Local比较导致合法监听未归属；改精确UTC比较，保留PID／路径／命令身份门禁，实际start／stop／start通过。仅修改忽略cache，保留旧失败日志、数据库和运行目录。最终归属记录preview-20261113_175345_c880bea6/processes.json；匿名同源API确认setupRequired=true、user=null。停止入口与每次启动新建空库的范围已补DEVELOPMENT，不将其视为安装包数据恢复行为。
+
+开发预览启动后冻结复核曾发现唯一components.d.ts摘要变化：组件插件dev模式按已遇到组件重写自动声明，业务源码、正式dist及包不变。使用原配置另输出到新cache目录重新生产构建（9.46s），恢复声明原冻结摘要；随后406输入复核通过，34份构建文件与原frontend/dist逐字节一致。未手改声明、覆盖正式dist或重打安装器；最终再次复验EXE大小／摘要、116来源、5构建输入和随包说明均通过。预览后续正常加载页面仍可能按插件机制更新生成声明，不能把它误判为业务实现变动。
+
+## 2026-11-14：申报验收流程简化评估
+
+用户询问在不丢功能前提下减少申报／验收繁琐，本轮读取维护文档、ui-design技能及当前申报／验收前端、后端与既有测试，分别核对申报、批验保护和Art查询到旧办理的上下文。已具备按单完整明细、剩余量预填、差异行展开、整批原子入库、分次到货清单，旧2026-10-26方案的拟新增描述不再代表当前缺口，补阶段说明而不删历史。
+
+新增MATERIAL_WORKFLOW_SIMPLIFICATION_V2.md：以连续填报与本次到货为目标，P0连续新增／本单默认值／原位复核及白名单按单桥接，P1入库主动作和资料同区，P2再迁Art原生写入；复用既有API，不把草稿多请求或入库与上传伪装成同一事务。普通用户所有权、管理员提交、修订与固定原单、拒收不减需求、结案冲正、金额／厂家／逐件／位置、版本、幂等、整批回滚和unknown保护均列为不变约束。当前默认预选待验行，建议改成明确选择是待确认交互变化，不静默实施。先用相同任务的HTML原型与实测操作次数评估收益，不虚报下降比例。
+
+本轮只改方案及MEMORY／HISTORY／CHANGELOG，未改产品／施工卡／版本／构建包，不连接数据库、修改预览服务、发布或操作NAS；未跑真实用户计时、浏览器或业务回归，不把上轮安装验收和369项作为本方案通过。外部设计检索未取得可引用内容，结论以本地当前实现为依据，不声称完成网络参考调研。
+
+只读交叉复核补齐草稿创建／新增明细响应未知边界：当前新增接口无通用幂等合同，不将验收入库的幂等保障泛化为所有写操作，新增结果未知先查证而不自动重发。方案所列源码路径及旧方案链接检查通过；普通／严格静态合并verify:strict PASS3.6s（JS3.3s、普通UI0.1s、严格UI0.1s），git diff --check通过，仅既有／文档行尾提示。静态检查不验证新流程业务效果。
+
+## 2026-11-14：GreaterWMS逻辑与二开可行性评估
+
+用户给出官方GitHub仓库，询问可借鉴之处及能否加入LabOS功能；本轮为分析，不授权实施迁移。维护目录C:/labmg、feature/art-ui-migration及0.14.10候选不变，保留既有脏工作树。官方Git refs／Release HTML／提交Atom交叉核对，固定master及V2.1.54提交8344f3872155d75acce5c5d5d7d95b5b8e18dfc1，稀疏浅克隆到忽略的artifacts/references。提交日期10-13与Release发布日期10-26分别记录，不将README的3.0／Bomiot／Rust介绍当作当前Django／DRF／Quasar1源码的实现。
+
+分工只读核对ASN／DN／库存／盘点／扫码、桌面及PDA页面、版本／许可／部署，并与当前申报、验收、领用及历史合同对照。ASN短收成本调整不是LabOS剩余需求的分次验收，DN下单即预占不是本项目实际发放才扣账；数量流水存在，但不等价于实验室金额、修订和幂等事件。所选路径未见等价原子事务及重试响应，未做故障复现，不能扩大为全仓库安全结论。master根Apache2与另一new分支AGPL分别固定，不给泛化法律保证。
+
+新增GREATERWMS_FEASIBILITY.md，建议保留LabOS后端＋Art，借鉴任务队列、库位／数量同屏及手机上下文作业，不复制八九页签、密集行内动作和多段物流流程；列出界面适配与全后端替换的成本差异、功能不丢矩阵、单库存归属和迁移／回滚门槛。与连续作业V2方向一致，仍待用户确认。仅报告和项目记录，不改施工卡／产品／依赖／版本／包／数据库／现有服务／NAS，不安装运行上游或发布推送；本轮验证结果完成后补记，不借上轮测试总数。
+
+本轮文档校验完成：verify:strict PASS4.5s（JS语法4.1s、普通UI0.2s、严格UI0.2s），git diff --check通过，仅既有MATERIAL_WORKFLOW_SIMPLIFICATION.md和server.js行尾提示；10个完整源码路径与方案链接存在检查通过，PDA文件在固定Git树中核对。未运行业务／浏览器／数据库测试，这些检查不能当作GreaterWMS可运行、安全全审或迁移成功证据。
+
+## 2026-11-14：Art原生全功能前端与连续作业开发
+
+用户批准借鉴GreaterWMS的任务组织并明确“用art重写旧版的前端，包括功能页各功能按钮和入口”。按ui-design及ponytail技能读取原合同后新增施工卡21，替代先前只读边界；实际维护C:/labmg、feature/art-ui-migration，保留已有工作树、0.14.10候选与旧源码/旧包。不替换后端、数据库、数量金额精度、权限、事务、幂等或打印机校准，不通过iframe或旧脚本伪装迁移。
+
+分工实现物资工作台、七类记录、统一壳与管理/审计/回收；主流程加连续填报、明确本次到货选择、原位复核和获得arrivalId后的资料维护。工具含资料/分类区域库位编号、期初补录调整、逐件扫码和保留物理校准的标签设计。新增逐动作能力矩阵，已实现与真实验收分开。独立测试PG63232、临时运行目录，不接日常库或NAS，无本轮发布/打包授权。
+
+开发回归先复现并修正Proxy复制、Excel准备期互斥、扫码/位置/全部标签过期响应、1000件上限、标签未保存保护及canonical完整批次。统一62项专项通过不代表真实浏览器全绿；首轮Edge暴露新建后跨RouterView重挂载的连续编辑失效及320px日期输入溢出，保留失败报告并修复重验。逐动作对照另发现完整单据Excel与跨单验收事件入口遗漏，补齐后再统一构建验收。最终结果和边界收尾另记，不沿用旧369项或安装105项。
+
+### 同日收尾：原生前端完整回归与独立空白预览
+
+统一真实PG/Edge验收继续发现历史原单hash经WebHashHistory规范化后无法命中、工具长页签撑宽、权限组继承零字号/行高及新增动作后的详情工具栏不换行，分别以严格原单解析、单列minmax网格、标题字号/行高及工具栏换行修复；恢复进入平板/手机宽度带时收起导航，保留手动展开。真实截图和几何断言重验，抽屉测试限定dialog内真实关闭按钮，不删Escape/焦点或44px断言。首轮完整443项有2个旧迁移阶段断言失败，保留all-tests-before-final-contracts.tap；更新为真实工作台及13主目标/21叶菜单/权限合同，原业务、安全及响应式约束保留。
+
+最终类型/生产构建通过后冻结404份源码/配置/测试输入（聚合SHA256 32eb8a2e15f74dde6b3a50f908721dd7ae6e924349e46df067c83a87af03fc37）及66份dist（803c3940de0ea93e1ae907c59bbeb6d9be579f98838f973020e4ef6be634dbdd），文档/cache不在输入内。pwsh7.7.0、C:/labmg、专用PG63232、真实Edge的完整串行50文件444项：441通过、0失败/取消、3 Docker条件跳过，701574.4675ms。三组Art浏览器分别195检查/106PNG、48/9、112/18，0异常/外部请求，通用原生0旧业务脚本请求；均为444项内嵌套证据，不与专项/旧轮相加。普通verify5.5s、strict6.0s、显式UI9/0/0通过；完整回归与新预览之后冻结逐文件摘要仍一致。统一证据artifacts/cache/art-native-20261114/verification.json及all-tests.tap，逐动作与未验边界见UI_ART_NATIVE_CAPABILITIES.md第7节。
+
+真实原生UI完成连续申报/409重审、显式选中批验、提交已成功但应答丢失的原键/正文重试、到货资料v2和旧版下载、全局事件来源定位、实际单件发放及禁止已出库验收冲正。完整报表实际下载解析工作表与内容；固定r1原单的真实十列表弹窗、实际二维码PNG经本地解码、A4横向PDF尺寸通过；单件标签60x40mm PDF及图片扫码定位亦通过。不代表Office/WPS打开、PDF渲染后二次回扫、实体相机/扫码枪/打印机或真实局域网域名通过。
+
+独立空白预览3012/next/、API3013、PG63232仅回环，首次自设admin密码，不替用户初始化。实际start/stop/start，最终preview-20261114_182832_7d8115e2下记录归属、33表计数/28非配置表为空及1440/390初始化PNG/浏览器报告；用户0、记录0、setupRequired=true，0脚本异常/外部请求/资源失败。只按身份停止首轮本预览树，原3006/3007及PG保留，不删数据；停止/重建空库规则见DEVELOPMENT顶部。仍为0.14.10候选，无新包/推送/tag/Release或NAS操作，旧包不含原生重写；完整权限组合、原生缩放/全面无障碍、实体设备/长期负载、新Windows安装/容器/ARM64及生产升级未验，旧安装105不沿用。
+
+### 同日补充：高风险原生动作及双库恢复
+
+用户再次确认完整Art重写范围、先隔离本地、不操作NAS，硬件相机及实体标签打印后验。本轮只增强tests/art-native-browser.test.js和art-native-workbench-browser.test.js，新增art-native-material-restore-browser.test.js；产品/依赖/库结构与上轮444项基线逐文件相同，66份dist亦相同，没有重构建或重跑整仓。通用首轮因同hash页面的API外建回收夹具没有刷新而失败，保留日志/截图后改为点击真实刷新；中间成功轮及冻结清单均保留，不包装成首轮全绿或重复累计。
+
+最终405输入聚合f00c0c4c9bb360757ac224920c3ae0be875de8c6647c4080b6b35372bca56f63、66产物仍803c3940de0ea93e1ae907c59bbeb6d9be579f98838f973020e4ef6be634dbdd，冻结前后相同。pwsh7.7.0、专用PG63232+真实Edge最终串行三文件3项/3通过/0失败取消跳过、84732.8436ms；通用212检查/107PNG、工作台69/15、物资恢复24/3均0脚本异常/外部请求，通用/恢复另0旧业务脚本。普通verify3.9s、strict4.0s及显式UI9/0/0通过。证据artifacts/cache/art-native-followup-20261114/verification.json、final-strengthened.tap、frozen-inputs-final.json，能力矩阵第8节详列，不与旧444或中间轮相加。
+
+实际UI验证彻底删除取消与确认/一次DELETE/目标附件不可下载/控制记录仍在，通用JSON取消零写入/追加/成功清文件及已提交丢响应锁定不重发；领用取消/驳回不扣数量金额和流水、未出库合格事件整笔冲正、纯拒收与混合到货不抵未到需求、差缺结案只关闭余量。独立新donor/target数据库与运行目录、独立Cookie上下文完成真实schema8恢复，故意错开账号ID核对同名映射、千分数量/分金额、实际批次效期、完整流水、单件码、r1/r2及当前修订明细、附件原字节；第二次恢复409后完整data/files/users不变。没有清空现有预览或业务库，JSON恢复不冒称完整灾备。
+
+只读核验专用PG精确数据目录、临时labos_test_*剩余0，原预览两个根进程路径/命令/创建时间与归属记录相同，3012/next/返回200、API0.14.10/setupRequired=true，未重建或代设账号。无新安装器/镜像、推送/tag/Release或NAS操作，实体硬件、Office/WPS、PDF回扫、完整权限/无障碍/负载、安装/容器/ARM64与生产升级边界继续有效。
+
+## 2026-11-14：AOCI-CODE安装与Codex项目接入
+
+按用户要求查明官方aoci-spec/aoci-code，并在用户选择“安装并接入当前项目”后安装Windows x64的0.2.0-rc1；官方当前推荐该预发布版，而非将/releases/latest指向的0.1.1误称最新。下载初期直连缓慢/代理超时，通道恢复后用既有127.0.0.1:7900代理完成官方资产下载，ZIP摘要e54b6218f57f22dada49ca06d767f77838f648e69bb2c13f96d6541fc689e296核对成功。固定程序在用户LocalAppData/Programs/aoci-code，加入用户PATH，运行身份和程序摘要已保存；未安装额外包管理器、Go、Cosign或仓库依赖。
+
+init采用zh-CN和项目级Codex配置，保留AGENTS原约定并追加官方区块、写入.gitattributes的LF规则、.aoci配置/边界及三个认知骨架；机器路径只在忽略的.codex/config.toml。原文件及init生成备份移存程序目录project-backups/labmg-20261114-213228，保留工作区既有修改。首次scan前核实var/artifacts/node_modules及前端dist的忽略和安全排除，第三方Art参考目录设observe、压缩分发包设exclude，不缩减LabOS自身frontend覆盖。
+
+Codex CLI读取项目配置为enabled；独立MCP进程完成initialize/initialized/tools/list，返回aoci-code/0.2.0-rc1和9个工具，含rules/overview/maintain，进程已清理。没有通过自检宣称当前会话已加载，也没有在骨架上冒称完整认知。npm run verify实际PASS 5.1s（JS4.9s、UI0.2s），未设测试数据库故未跑业务全量。本轮交付记录落盘后执行首次正式scan并保存scan/doctor/setup-result，证据位于artifacts/cache/aoci-setup-20261114；完整语义索引需重启Codex加载工具后按实时Guide建立。未改业务代码/版本/依赖、未起AOCI面板、未打包/发布或操作NAS；只做SHA256基础校验，未做Cosign签名和完整供应链认证。
+
+## 2026-11-14：AOCI正式语义索引建立
+
+用户要求为当前项目建立索引，接续上条安装阶段，不把骨架或scan视为完成。实际C:/labmg、feature/art-ui-migration、0.14.10候选，保留既有修改；通过固定aoci.exe的真实MCP/CLI按实时Guide执行。基于受管对象及必要关联证据，由模型创作标签与FRAS，13个完整批次共402条正式文本Entry；aoci.txt为根清单，aoci.meta.txt为字典，aoci.code.txt为对象卷，.aoci保留治理资产。53个二进制技术跳过；第三方参考及production默认*.test.js仅observe，不计入Whole-Index；产物/锁等边界保持，数据库configured_sources=0，未采集实时库结构或业务正文。
+
+updated-13.json记录最后36条applied、remaining=0、aligned=true、finding_count=0及结构/检查/Guide终态证明，不重复执行同一建立流程。随后7条Windows关系分隔符/设置版本化持久化说明经绑定修正与独立只读复核，updated-final-review.json记录applied=7、aligned=true、finding_count=0和optimization完成。三份记录首次增量updated-docs-final.json已对齐；收尾scope explain确认测试仅观察，修正文档中测试覆盖表述后，新的终态单列updated-docs-scope-final.json，不沿用更正前证明。证据均在artifacts/cache/aoci-bootstrap-20261114。
+
+上下文恢复后按合同真实读取rules及10块完整Overview并确认交付；Challenge10/10，但严格Attestation因信封身份不匹配失败，收据uncertain、current_system_cognition_reliable=false，未重试或旁路补答。它不推翻正式索引治理通过，但不授予完整系统认知可靠的声明；收尾以绑定源码证据进行。npm run verify实际PASS4.1s（JS3.9s/UI0.1s），未设测试库故不运行业务全量；只静态验证，不借旧Art回归计数。本轮不改业务源码、依赖、版本、数据库、现有预览或NAS，不打包、提交、推送或发布；未更新全局Codex记忆。
+
+## 2026-11-17：跨电脑开发交接
+
+用户要求汇总项目/原始项目功能及未完成事项以换电脑继续开发。核实实际C:/labmg、feature/art-ui-migration、HEAD ec4e8f465205295b18df13aeb0db4e10d053e4d2、业务0.14.10候选；环境所指旧release worktree为detached 0d51684且.git是主仓库指针。frontend/、deploy/windows-art/、新增Art测试、参考目录及AOCI等仍未跟踪，后端与维护记录另有未提交修改；文档突出只clone/patch/旧工作树会漏成果，未擅自提交或清理。
+
+新增DEVELOPMENT_HANDOFF_20261117.md，分列共享安全状态、物资全流程、七类旧业务、管理/审计/恢复、原版Art组件及若依18项框架能力；区分源码实现、实机待验和原合同未提供扩展。按src/schema.js既有labos_quality_current触发器纠正能力矩阵的过期“没有自动约束”文字，不新增业务逻辑或声称并发唯一验收。若依Java+PG/Redis及Rust仍属讨论，现后端Node+PG；50账号约10并发是需求不是容量结论。
+
+清单涵盖未跟踪源码、真实.git、参考/索引、秘密与运行数据私密独立迁移、锁文件重装、端口3003/3006对齐、禁示例不删数据、专用CREATEDB测试实例和浏览器工具、Windows固定运行时/许可/CRT/mt/ISCC输入，以及旧正式ZIP/Docker链不自动包含Art的待接入点。历史444项及后续3项分开，不冒称本次重跑；旧包/NAS不冒充完整重写交付。
+
+压缩恢复按实时rules完整读取10块/402Entry，Challenge10/10；一次仅修正信封hash格式后host_delivery_confirmed、model_attestation=pass、strict_attestation_verified=true，但治理当时未对齐，current_system_cognition_reliable=false。证据handoff-20261117-overview*.json及attested-format-fixed.json；不自动再取Overview。PowerShell7.7.0已确认，AOCI持久会话期间新pwsh进程出现拒绝访问，短暂用cmd原生type只读schema，未调用旧powershell；结束会话后pwsh恢复。
+
+本次不改业务源码/版本/依赖，不装依赖、起业务服务、接数据库/NAS或迁移数据，不打包/发布/推送。普通verify实际PASS4.3s（JS4.2/UI0.1），严格verify实际PASS4.3s（JS4.0/普通UI0.2/严格UI0.1）；未设测试库，本轮不跑业务全量。git diff --check无空白错误，Git另提示存量CRLF未来检出转LF，不进行全树格式重写。交接初稿342行、23个本地链接、围栏/尾空白/已知凭据文本检查通过；只读交叉复核后收紧分类/区域CRUD表述，并区分Compose备份和原生Windows本地PG需另确认的备份流程，补包装码解绑、期初导出和父子版本/幂等身份。修订后同组文档检查通过，不将其称为秘密全面扫描。
+
+稳定后aoci_maintain返回repair_required/authoring_required/aligned=false、338个候选，首批28均为RuoYi参考文件、remaining310；不是只包含本次文档的增量。scope explain确认RuoYi/README按default production入Whole-Index；未擅自改Scope、未凭路径创作参考语义、未缩减或提交批次子集。先确认若依参考的正式索引/观察边界，再按实时Guide完整维护，当前认知治理仍未对齐。将此事实补入交接/记忆后需最终稳定复核，证据handoff-20261117-maintain-final.json；首次输出保留为handoff-20261117-maintain.json，不把工具成功返回误称索引通过。
+
+## 2026-11-17：桌面原始MVP功能与参数补交接
+
+用户澄清最初业务基线为C:/Users/liqin/Desktop/实验室管理。此前交接把后续C:/labmg/src和src/public称为原LabOS，没有独立核对该目录；本次明确更正范围，新增ORIGINAL_MVP_FUNCTION_PARAMETERS_20261117.md并在主交接补4.3、P0参数差异、单独搬迁清单和接手说明，未以当前旧前端替代最初参数。外部目录package0.1.0、Node内置SQLite/WAL，无可用Git HEAD；不将其认作当前v0.1.0标签。根server/package/compose及13个public文件与dist/ZIP对应16项摘要一致，ZIP另含启动CMD；四份关键源码摘要写入附录并复核。
+
+八业务模块、16物资视图、21去重物资字段、其他模块字段及枚举、九角色代码/分区权限、菜单/工作台配置、运行/上传/备份参数均列清。发现标准品证书/赋值/不确定度/溯源、开封效期、最低库存、合格供应商、温湿度、旧操作/复核人及盘点/退库/在库异常不能以当前legacy只读视为原参数已完整迁入。旧版这些多是通用记录筛选或字段，不把提示文案夸大为原有完整事务；O1-O7列保全、缺失原方案、参数承接和隔离恢复判据，需确认后开发，不自行启动二开。
+
+原始data/uploads正文未读取，数据库内动态模板/权限/导航等实际值未验，README所指“前面方案”不在该目录；不宣称恢复全部最初需求。原程序启动会改结构/配置、删除samples数据、空表补示例，固定全网卡HTTP且不识别当前运行目录/禁示例参数。数据需全部写入者退出后整data含仍在WAL/SHM与uploads同批私密快照；旧完整JSON含敏感账号字段，非完整实例镜像，不能直接当当前PG恢复已兼容。未启动原程序、数据库或现业务服务，不读业务正文、不迁移/复制源目录、不执行原覆盖性打包、不安装/发布/操作NAS；业务版本/依赖/代码不变。
+
+PowerShell7.7.0；普通verify实际PASS4.3s（JS4.1/UI0.1），strict实际PASS4.5s（JS4.2/普通UI0.2/严格UI0.2），未设测试库，不跑业务全量。两交接文档27个本地链接、21字段列项、4原源码摘要、围栏/尾空白/已知默认口令文本检查通过；独立小范围复核原字段/枚举/UTC临期规则和当前历史只读口径未发现需修正项。git diff --check无空白错误，保留存量CRLF转LF提示，不全树格式化；以上不等于新机运行或秘密全面扫描。
+
+AOCI按实时rules发起context_compaction完整重载，收到2/10块后因关闭会阻塞新pwsh的持久TTY，改用单次进程续读返回overview_session_unavailable_restart_required；停止本链，不重试语义答案或拼接旧收据，后续仅按绑定源码核对。无完整交付/认证/系统可靠性声明；正式索引既有若依参考范围待办不在本次文档任务中擅自变更。最终文档稳定后仅调用一次aoci_maintain，原始结果单列artifacts/cache/aoci-bootstrap-20261114/original-source-20261117-maintain.json；不将工具调用成功等同治理对齐，也不截取批次补造无关语义。
+
+## 2026-11-17：本地源码交接与Windows测试包
+
+用户要求打包本地版复制到另一台电脑。实际维护C:/labmg、feature/art-ui-migration、HEAD ec4e8f465205295b18df13aeb0db4e10d053e4d2和业务0.14.10候选不变；不提交既有修改、不改main/标签、不发布或操作NAS。新增LOCAL_HANDOFF_PACKAGE_20261117.md说明空数据测试、新机依赖重装、Git bundle与当前dirty快照的区别，修正deploy/windows-art/README.zh-CN.txt过时的旧界面入口文案，未改业务逻辑、依赖或打包链。
+
+Art执行vue-tsc与Vite构建成功（1745模块）；普通verify实际PASS4.3s（JS4.2/UI0.1），strict PASS4.3s（JS4.0/普通UI0.1/严格UI0.1），Windows专项4/4。复用现有Windows脚本，新buildId handoff-20261117-art-native，固定Node24.18.0/PG18.4归档及微软CRT签名校验通过，Inno编译成功；新EXE55471621字节，SHA256 785e25e9ad2ee7970b51be708b2229e904f98d3abd1617d433b3d7d3f8f04855，源清单单独绑定本轮payload。测试直接运行该payload，不触碰同AppId的已有安装；全新中文隔离数据目录29/29、无错误，覆盖摘要/全部打包源码、Art首页与JS/CSS、独立PG身份/回环、6张账号/业务表初始空、8类空物资列表、管理员自设密、真实API合成分类/主档、重复启动复用、停止关监听与完整重启保留，最后停止并保留测试数据但不打入包。详情artifacts/cache/local-handoff-20261117/payload-verification.json；未做真实新机安装、升级/卸载、浏览器UI、全量业务或实体设备验收，旧安装验收105项不作本轮证明。
+
+源码包按显式白名单复制当前dirty/未跟踪源码，另保存Git bundle并验证、原始MVP的README/server/package/安全示例/打包脚本/public；不复制原始data/uploads/dist/旧ZIP。保留本地Art参考的7处非上游内容差异并另带固定官方参考；若依无可核验HEAD，排除两份application配置并记录恢复途径；官方Art三份env与HEAD原字节一致，WMS关键默认配置仅CRLF差异，皆仅公开参考而非可沿用部署凭据。前端50个绝对Junction不迁移，所有node_modules需按锁重装。只选择Windows固定归档/锁/许可及少量历史验证清单，不搬整个artifacts，不带实际配置/证书/运行数据/机器Git或AOCI绑定。包按私密资料传递，Git历史未全面秘密审计。
+
+首轮ZIP为artifacts/packages/labos-handoff-20261117.zip，460180462字节、5f216e1c875a58ad8611c6008ba59eb3462571b3006002b1938a7b494d7d936b，2751文件解压核对通过。独立复核发现说明中的git bundle verify缺少Git仓库上下文；更正为直接clone到全新目录、再覆盖dirty快照。首轮包和证据保留但被最终r2交接替代；安装器本身无变化，不重编译或重复累计测试。
+
+最终ZIP目标artifacts/packages/labos-handoff-20261117-r2.zip；逐文件files.json与SHA256SUMS、排除清单、全新目录解压后逐件大小/摘要复核由本轮一次性脚本执行，最终事实以artifacts/cache/local-handoff-20261117/archive-verification-final.json及同名ZIP.sha256为准。本记录不在生成成功前宣称最终包解压已通过；封包后不再改受包内清单约束的文件。AOCI压缩后完整重载1/10块因工具输出截断停止，未伪造确认/认证；按绑定源码继续。首轮维护repair_required/aligned=false，更正说明后的稳定收尾结果单列artifacts/cache/aoci-bootstrap-20261114/local-handoff-20261117-maintain-final.json，保留既有参考范围治理待办，不宣称对齐或完整系统认知可靠。
+
+## 2026-11-18：近期源码整理提交与远端同步
+
+用户授权“将近期的更改同步到远端”。实际维护C:/labmg、feature/art-ui-migration，起始HEAD ec4e8f465205295b18df13aeb0db4e10d053e4d2、业务0.14.10候选；仅同步开发源码，不改版本/依赖、不合main/移动旧标签、不正式发布或操作NAS。明确白名单包含frontend源码/资源/锁/许可、deploy/windows-art六份源码、package-art-windows.cjs、新Art/Windows/禁示例测试、后端已有静态入口/禁示例变更、开发/交接/设计文档、aoci三文本与.aoci边界放行配置/基线。第三方根参考及重复ZIP保留本地；不上传artifacts、依赖/构建输出、业务库/附件/实际环境、Codex绑定或AOCI机器日志/事务证据，不用git add .或整仓renormalize。
+
+独立只读复核确认321份主功能新增候选无链接或私密运行文件名，.aoci放行配置/基线定向检查无绝对路径/凭据URL/常见令牌形态；这不是全源码/全历史秘密审计。基线仍含392份本地Art参考observe对象，主仓库克隆不包含那些文件，不能冒称新机治理对齐。更正frontend README/UPSTREAM与主README/CONTEXT的过时只读迁移、原根入口和本地打包状态说明，保留按日期的历史阶段；未改变业务逻辑或虚构若依/Rust完成。
+
+PowerShell7.7.0；初轮Art类型检查/Vite构建、普通verify PASS4.0s、strict PASS4.0s及85项专项通过。提交检查另命中导入组件23处行尾空白，仅清理命中行后重新验证：Art类型/构建成功，普通verify PASS4.1s（JS4.0/UI0.1），strict PASS4.0s（JS3.7/普通UI0.1/严格UI0.1），七份无需数据库的源码合同/适配器/Windows测试85/85、无失败/取消/跳过。未设专用测试库，不运行全量npm test，不新开业务服务或浏览器；既有444项全量及29项payload等不作为本轮重跑。日志位于artifacts/cache/remote-sync-20261118，最终复验用final-前缀区分，不累计初轮和重跑数量。
+
+GitHub直连首次连接重置、HTTP1.1重试超时；核对本机已有代理监听后仅用命令级代理成功fetch及读取完整远端refs，不改永久网络/Git设置。读取时origin无feature/art-ui-migration，拟正常创建该开发分支，不强推或自动推标签；remote-before.txt保存推送前全部远端refs，最终提交/推送与原refs比对结果另见本轮remote-verification.json，不把准备文档当实际成功。工作目录既有修改全部保留；源码同步不覆盖11月17日已校验的交接ZIP或安装器。
+
+AOCI正常完整Overview首块1/10已交付，跨进程原样续cursor返回overview_session_unavailable_restart_required，停止本链，未伪造确认/认证或循环重试；按绑定源码完成同步，不声明完整系统认知可靠。最终受管理文档稳定后仅调用一次aoci_maintain，原始结果aoci-maintain.json；不擅改scope、截取候选、套模板补写第三方语义或将调用成功当治理对齐，既有范围治理待办保留。

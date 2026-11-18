@@ -1,0 +1,225 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="description" content="LabOS Art二开布局待确认参考稿。独立合成数据，不连接业务接口。">
+<title>LabOS · Art 工作区布局评审稿</title>
+<style>
+:root{--text:#20262d;--muted:#626d78;--line:#dce2e8;--primary:#1763c5;--surface:#fff;--bg:#f7f8fa;--soft:#f0f5fc;--green:#206c48;--amber:#825505;--red:#a42525;--nav:224px}
+*{box-sizing:border-box;letter-spacing:0}body{margin:0;background:var(--bg);color:var(--text);font:14px/1.5 "Microsoft YaHei","Segoe UI",Arial,sans-serif}button,input,select{font:inherit;color:inherit}button,a,summary{touch-action:manipulation}button,summary{cursor:pointer}button{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:36px;padding:7px 12px;border:1px solid #b4beca;border-radius:6px;background:#fff;white-space:nowrap}button:hover{background:var(--soft);border-color:var(--primary)}button:disabled{color:#7b858f;background:#f4f5f7;border-color:var(--line);cursor:default}.primary{background:var(--primary);color:#fff;border-color:var(--primary)}.primary:hover{background:#1253aa;color:#fff}.quiet{border-color:transparent;background:transparent}.icon-button{width:36px;min-width:36px;padding:8px}.icon{width:18px;height:18px;flex:none}.link{min-height:0;padding:0;border:0;background:none;color:var(--primary);text-align:left;white-space:normal;justify-content:flex-start;line-height:1.6;overflow-wrap:anywhere}.link:hover{background:none;text-decoration:underline}.muted,small{color:var(--muted);font-size:12px}h1,h2,h3,p{margin:0}h1{font-size:22px;font-weight:600;line-height:1.35}h2{font-size:18px;line-height:1.45;font-weight:600}h3{font-size:14px;font-weight:600}input,select{min-height:36px;width:100%;min-width:0;padding:7px 10px;border:1px solid #9da9b6;border-radius:6px;background:#fff}label{display:grid;gap:5px;font-size:13px;min-width:0}:is(button,input,select,summary,[tabindex]):focus-visible{outline:2px solid var(--primary);outline-offset:3px}[hidden]{display:none!important}.tag{display:inline-block;font-size:12px;padding:2px 7px;border-radius:4px;white-space:nowrap;background:#eef1f4;color:#46505a}.tag.green{background:#edf7f0;color:var(--green)}.tag.amber{background:#fff5e0;color:var(--amber)}.tag.blue{background:#eaf2ff;color:#185eae}.number{font-variant-numeric:tabular-nums}.secondary{display:block;color:var(--muted);font-size:12px;margin-top:3px;overflow-wrap:anywhere}.wrap{overflow-wrap:anywhere}
+.shell{display:grid;grid-template-columns:var(--nav) minmax(0,1fr);min-height:100dvh}.sidebar{position:sticky;top:0;align-self:start;height:100dvh;background:#fff;border-right:1px solid var(--line);display:flex;flex-direction:column;padding:16px 12px;min-width:0}.brand{display:flex;align-items:center;gap:10px;padding:0 8px 22px;font-size:22px;font-weight:600}.brand-mark{display:grid;place-items:center;width:34px;height:34px;background:#e8f1ff;color:var(--primary);border-radius:6px}.brand-mark .icon{width:22px;height:22px}.nav-heading{font-size:12px;color:var(--muted);padding:0 12px 8px}.navigation{display:grid;gap:5px}.navigation button{justify-content:flex-start;min-height:44px;border:0;padding:10px 12px;text-align:left}.navigation button[aria-current=page]{color:var(--primary);background:#eaf2ff}.sidebar-foot{margin-top:auto;padding:16px 12px 0;font-size:12px;color:var(--muted)}.sidebar-close{display:none}.workspace{min-width:0}.header{display:flex;align-items:center;gap:12px;position:sticky;top:0;z-index:10;background:#fff;border-bottom:1px solid var(--line);min-height:72px;padding:12px 24px}.heading{min-width:0;flex:1}.heading .muted{display:block;line-height:18px;margin-bottom:1px}.account{position:relative}.account>summary{display:flex;align-items:center;gap:8px;list-style:none;min-height:36px;padding:0 3px}.account>summary::-webkit-details-marker{display:none}.avatar{display:grid;place-items:center;width:32px;height:32px;background:#eaf2ff;color:var(--primary);border-radius:50%;font-weight:600}.account-panel{position:absolute;right:0;top:calc(100% + 8px);width:216px;background:#fff;border:1px solid var(--line);border-radius:6px;padding:12px;box-shadow:0 6px 20px #20262d16;z-index:30}.account-panel p{font-size:13px;margin-bottom:4px}.account-panel button{width:100%;justify-content:flex-start;margin-top:8px}.account-panel .mobile-legacy{display:none}.review-bar{padding:8px 24px;display:flex;align-items:center;justify-content:space-between;gap:12px;border-bottom:1px solid var(--line);background:#fcfcfd;color:var(--muted);font-size:12px}.review-bar label{display:flex;align-items:center;gap:8px;font-size:12px}.review-bar select{width:112px;min-height:30px;padding:4px 8px;font-size:12px}.page{padding:20px 24px;min-width:0}.scrim{display:none}.nav-collapsed{--nav:68px}.nav-collapsed .brand-text,.nav-collapsed .nav-text,.nav-collapsed .nav-heading,.nav-collapsed .sidebar-foot{display:none}.nav-collapsed .brand{padding:0 0 22px;justify-content:center}.nav-collapsed .navigation button{padding:10px;justify-content:center}
+.search-form{display:flex;flex-wrap:wrap;gap:12px;align-items:flex-end;padding:0 0 16px;border-bottom:1px solid var(--line)}.search-main{flex:2 1 240px;max-width:440px}.filter-fields{display:contents}.filter-fields label{flex:1 1 132px;max-width:200px}.search-form:not(.expanded) .filter-fields{display:none}.filter-actions{display:flex;gap:8px;margin-left:auto}.result-bar{display:flex;align-items:center;gap:12px;min-height:56px}.result-count{color:var(--muted);font-size:13px;flex:1}.result-count strong{color:var(--text);font-weight:500}.active-filters{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:0 0 12px}.active-filters:empty{display:none}.chip{min-height:28px;padding:2px 7px;font-size:12px;background:#eef3fa;border-color:#c9d6e7;white-space:normal;text-align:left;overflow-wrap:anywhere}.chip .icon{width:13px;height:13px}.table-wrap{overflow-x:auto;max-width:100%;border:1px solid var(--line);border-radius:6px;background:#fff}.record-table{width:100%;border-collapse:collapse;table-layout:fixed;font-size:14px}.record-table th{background:#f3f5f7;color:#4d5763;text-align:left;font-size:13px;font-weight:500;padding:9px 12px;white-space:nowrap}.record-table td{padding:10px 12px;vertical-align:top;overflow-wrap:anywhere;line-height:1.6}.record-table td,.record-table th{border-bottom:1px solid var(--line);border-right:1px solid var(--line)}.record-table tr>:last-child{border-right:0}.record-table tbody tr:last-child td{border-bottom:0}.record-table tbody tr:hover{background:#f9fbfe}.record-table .numeric{text-align:right}.name-cell .link{font-weight:500}.excerpt{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}.note-toggle{margin-top:4px;font-size:12px}.date{width:118px}.name{width:auto}.qty{width:84px}.spec{width:145px}.unit{width:65px}.manufacturer{width:140px}.note{width:180px}.person{width:105px}.count{width:90px}.progress{width:178px}.created{width:155px}.status{width:90px}.category{width:115px}.tracking{width:85px}.pager{display:flex;align-items:center;justify-content:flex-end;gap:8px;flex-wrap:wrap;padding:14px 0;font-size:13px}.pager>span{margin-right:auto;color:var(--muted)}.pager select{width:100px}.pager .current{background:var(--soft);border-color:#abc4e4;color:var(--primary);min-width:36px}.table-state{min-height:180px;padding:32px 16px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;background:#fff;text-align:center;border:1px solid var(--line);border-radius:6px}.table-state>.icon{width:32px;height:32px;color:#758392}.table-state.error{border-color:#e4bcbc}.table-state.error>.icon{color:var(--red)}.state-actions{display:flex;gap:8px;margin-top:2px}.loading-line{width:160px;height:4px;background:#e3eaf2;border-radius:3px;overflow:hidden}.loading-line::after{content:"";display:block;width:55%;height:100%;background:var(--primary)}
+.detail{max-width:1120px}.detail-toolbar{display:flex;align-items:center;gap:12px;margin-bottom:18px}.detail-toolbar .back{justify-content:flex-start;padding-left:0}.detail-toolbar .refresh{margin-left:auto}.detail-heading{display:flex;align-items:flex-start;gap:12px;padding-bottom:16px;border-bottom:1px solid var(--line)}.detail-heading>div{flex:1;min-width:0}.detail-heading h2{overflow-wrap:anywhere;max-width:100%}.facts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px 24px;padding:18px 0;margin:0;border-bottom:1px solid var(--line)}.facts>div{min-width:0}.facts dt{font-size:13px;color:var(--muted);margin-bottom:5px}.facts dd{margin:0;overflow-wrap:anywhere}.facts .quantity{font-size:20px;font-weight:600}.detail-tabs{display:flex;gap:22px;border-bottom:1px solid var(--line);margin-top:8px;overflow:auto}.detail-tabs button{border:0;border-radius:0;padding:12px 0;background:transparent;border-bottom:2px solid transparent;flex:none}.detail-tabs button[aria-pressed=true]{color:var(--primary);border-bottom-color:var(--primary)}.detail-section{padding:20px 0;border-bottom:1px solid var(--line)}.detail-section h3{font-size:14px;margin-bottom:12px}.detail-section .facts{padding:0;border:0}.detail-section .long-text{max-width:78ch;white-space:pre-wrap;line-height:1.8}.detail-section .table-wrap{margin-top:12px}.detail-section .muted{margin-top:5px}.plain-dialog{border:1px solid var(--line);border-radius:8px;padding:20px;width:min(420px,calc(100% - 24px));color:var(--text)}.plain-dialog::backdrop{background:#20262d55}.plain-dialog h2{margin-bottom:10px}.plain-dialog button{margin-top:16px}.notice{position:fixed;z-index:60;bottom:16px;right:16px;padding:10px 16px;border:1px solid var(--line);border-radius:6px;box-shadow:0 4px 18px #20262d16;background:#fff;max-width:calc(100% - 32px);font-size:13px}
+input,select{border-color:#8793a0}
+@media(min-width:768px){.order-items .record-table{min-width:1280px}}
+@media(min-width:768px) and (max-width:1199px){:root{--nav:68px}.sidebar .brand-text,.sidebar .nav-text,.sidebar .nav-heading,.sidebar .sidebar-foot{display:none}.sidebar .brand{padding:0 0 22px;justify-content:center}.sidebar .navigation button{justify-content:center;padding:10px}.header{padding:12px 16px}.page{padding:16px}.review-bar{padding:8px 16px}.record-table{min-width:960px}.search-main{flex-basis:210px}.filter-fields label{max-width:none}}
+@media(max-width:767px){:root{--nav:0px}.shell{display:block}.sidebar{position:fixed;inset:0 auto 0 0;width:min(280px,calc(100% - 48px));height:100dvh;z-index:40;display:none;padding:16px}.sidebar.open{display:flex}.sidebar.open .brand-text,.sidebar.open .nav-text,.sidebar.open .nav-heading,.sidebar.open .sidebar-foot{display:block}.sidebar.open .brand{justify-content:flex-start;padding:0 8px 22px}.sidebar.open .navigation button{justify-content:flex-start;padding:10px 12px}.sidebar-close{display:flex;position:absolute;top:12px;right:8px}.scrim.open{display:block;position:fixed;inset:0;z-index:35;width:100%;height:100%;background:#20262d55;border:0;border-radius:0}.header{min-height:64px;gap:8px;padding:8px 12px}.heading h1{font-size:18px;white-space:normal}.heading .muted{font-size:12px;line-height:16px}.header .desktop-legacy,.account .account-name{display:none}.account-panel .mobile-legacy{display:flex}.account>summary{min-width:44px;min-height:44px;justify-content:center}.avatar{width:32px;height:32px}.account-panel{right:-2px}.review-bar{padding:6px 12px;gap:8px}.review-bar label{gap:5px}.review-bar select{min-height:36px}.page{padding:12px}.search-form{gap:10px;padding-bottom:12px}.search-main{flex:1 1 0;max-width:none;min-width:0}.filter-actions{margin-left:0;gap:6px}.query-label{display:none}.filter-fields{order:3;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;width:100%;padding-top:4px}.filter-fields label{max-width:none}.filter-actions button,.icon-button{width:44px;min-width:44px;min-height:44px;padding:10px}input,select{min-height:44px;font-size:16px}button{min-height:44px}.result-bar{min-height:48px;gap:8px}.result-count{font-size:13px}.active-filters{margin-bottom:10px}.chip{min-height:36px}.table-wrap{border:0;border-radius:0;background:transparent;overflow:visible}.record-table,.record-table tbody{display:block;width:100%;min-width:0}.record-table thead{display:none}.record-table tbody tr{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px 16px;padding:14px;border:1px solid var(--line);border-radius:6px;background:#fff;margin-bottom:10px}.record-table td{display:block;border:0!important;padding:0;min-width:0;text-align:left!important;width:auto}.record-table td::before{content:attr(data-label);display:block;color:var(--muted);font-size:12px;margin-bottom:3px}.record-table .name-cell{grid-column:1/-1;grid-row:1}.record-table .name-cell::before{display:none}.name-cell .link{font-weight:600;min-height:44px;align-items:center}.record-table .numeric{font-weight:600}.record-table .note-cell{grid-column:1/-1}.note-cell .excerpt{display:-webkit-box;-webkit-line-clamp:2}.note-toggle{min-height:32px}.pager{justify-content:flex-start;padding-top:4px;gap:6px}.pager>span{flex-basis:100%;margin:0}.pager .current{min-width:44px}.pager select{font-size:14px;min-height:44px}.table-state{min-height:180px}.facts{grid-template-columns:repeat(2,minmax(0,1fr));gap:14px 16px}.detail-heading{gap:8px}.detail-heading h2{font-size:18px}.detail-toolbar{margin-bottom:12px}.detail-toolbar .back{white-space:normal;text-align:left}.detail-tabs{gap:20px}.detail-tabs button{min-height:44px}.detail-section{padding:16px 0}.detail-section .facts{grid-template-columns:minmax(0,1fr);gap:14px}.detail-section .record-table td{font-weight:400}.detail-heading>.tag{flex:none}.notice{left:12px;right:12px;bottom:12px;max-width:none}}
+.detail-toolbar>.icon-button{margin-left:auto}
+@media(min-width:768px) and (max-width:1199px){.nav-expanded{--nav:224px}.nav-expanded .sidebar .brand-text,.nav-expanded .sidebar .nav-text,.nav-expanded .sidebar .nav-heading,.nav-expanded .sidebar .sidebar-foot{display:block}.nav-expanded .sidebar .brand{justify-content:flex-start;padding:0 8px 22px}.nav-expanded .sidebar .navigation button{justify-content:flex-start;padding:10px 12px}}
+@media(min-width:360px) and (max-width:767px){.record-table .quantity-cell{grid-row:2;grid-column:1}.record-table .unit-cell{grid-row:2;grid-column:2}.record-table .date-cell{grid-row:3;grid-column:1}.record-table .spec-cell{grid-row:3;grid-column:2}.record-table .manufacturer-cell{grid-column:1/-1}}
+@media(max-width:767px){.filter-fields:has(input[type=date]) label:has(select[name=status]){grid-column:1/-1}}
+@media(max-width:359px){.review-bar{gap:4px}.review-bar label{gap:4px}.review-bar select{width:102px}.filter-fields{grid-template-columns:minmax(0,1fr)}.facts{grid-template-columns:minmax(0,1fr)}.detail-heading{flex-wrap:wrap}.detail-heading>div{flex-basis:100%}.record-table tbody tr{gap:10px 12px;grid-template-columns:minmax(0,1fr)}.pager select{width:96px}}
+@media(prefers-reduced-motion:no-preference){.loading-line::after{animation:loading 1s ease-in-out infinite alternate}@keyframes loading{to{transform:translateX(80%)}}}
+</style>
+</head>
+<body>
+<div class="shell">
+  <aside class="sidebar" id="sidebar" aria-label="物资导航">
+    <div class="brand"><span class="brand-mark" data-icon="Package"></span><span class="brand-text">LabOS</span></div>
+    <button class="quiet icon-button sidebar-close" data-action="close-nav" aria-label="关闭导航" title="关闭导航" data-icon="X"></button>
+    <div class="nav-heading">物资管理</div><nav class="navigation" id="navigation"></nav>
+    <div class="sidebar-foot">Art 布局评审稿<br>2026-11-13 · 合成数据</div>
+  </aside>
+  <button class="scrim" id="scrim" data-action="close-nav" aria-label="关闭导航"></button>
+  <div class="workspace" id="workspace">
+    <header class="header">
+      <button class="quiet icon-button" id="menu-toggle" data-action="toggle-nav" aria-label="展开或收起导航" title="展开或收起导航" aria-controls="sidebar" aria-expanded="true" data-icon="Menu"></button>
+      <div class="heading"><span class="muted">物资管理</span><h1 id="page-title">库存台账</h1></div>
+      <button class="quiet desktop-legacy" data-action="legacy"><span data-icon="ArrowLeft"></span>旧版办理</button>
+      <details class="account" id="account"><summary aria-label="账户菜单" title="账户菜单"><span class="avatar">演</span><span class="account-name">演示管理员</span></summary><div class="account-panel"><p>演示管理员</p><small>布局参考 · 无真实会话</small><button class="quiet mobile-legacy" data-action="legacy"><span data-icon="ArrowLeft"></span>旧版办理</button><button class="quiet" data-action="logout"><span data-icon="LogOut"></span>退出登录</button></div></details>
+    </header>
+    <div class="review-bar"><span>待确认方案 · 合成数据</span><label>数据状态<select id="data-state"><option value="normal">常规数据</option><option value="empty">空库</option><option value="loading">加载中</option><option value="error">读取失败</option></select></label></div>
+    <main class="page" id="page"></main>
+  </div>
+</div>
+<dialog class="plain-dialog" id="notice-dialog" aria-labelledby="dialog-title"><h2 id="dialog-title">离线参考</h2><p id="dialog-message"></p><form method="dialog"><button class="primary">关闭</button></form></dialog>
+<div class="notice" id="notice" role="status" hidden></div>
+<script>
+'use strict';
+// Lucide nodes reuse the existing prototype and installed lucide 1.8.0; notices are below.
+const icons = {
+  Package:'<path d="M11 21.73a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73z"/><path d="M12 22V12"/><polyline points="3.29 7 12 12 20.71 7"/><path d="m7.5 4.27 9 5.15"/>',
+  Menu:'<path d="M4 5h16M4 12h16M4 19h16"/>',
+  X:'<path d="M18 6 6 18m0-12 12 12"/>',
+  Search:'<path d="m21 21-4.34-4.34"/><circle cx="11" cy="11" r="8"/>',
+  RefreshCw:'<path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8M21 3v5h-5M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16M8 16H3v5"/>',
+  ListFilter:'<path d="M2 5h20M6 12h12M9 19h6"/>',
+  ArrowLeft:'<path d="m12 19-7-7 7-7M19 12H5"/>',
+  ChevronLeft:'<path d="m15 18-6-6 6-6"/>',
+  ChevronRight:'<path d="m9 18 6-6-6-6"/>',
+  Library:'<path d="m16 6 4 14M12 6v14M8 8v12M4 4v16"/>',
+  ClipboardCheck:'<rect width="8" height="4" x="8" y="2" rx="1"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2m1 10 2 2 4-4"/>',
+  LogOut:'<path d="m16 17 5-5-5-5M21 12H9M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/>'
+};
+const $ = selector => document.querySelector(selector);
+const esc = value => String(value ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const icon = name => `<svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${icons[name]}</svg>`;
+const ib = (name,label,action,attrs='') => `<button class="quiet icon-button" type="button" title="${esc(label)}" aria-label="${esc(label)}" data-action="${action}" ${attrs}>${icon(name)}</button>`;
+document.querySelectorAll('[data-icon]').forEach(el => el.insertAdjacentHTML('beforeend',icon(el.dataset.icon)));
+const views = {inventory:['库存台账','Package'],catalog:['物资信息库','Library'],requests:['物资申报','ClipboardCheck'],acceptance:['验收待办','ClipboardCheck'],issues:['领用记录','Package']};
+const materials = Array.from({length:12},(_,i) => ({id:i+1,name:['无水乙醇','一次性无菌移液管','容量瓶','甲醇（色谱纯）','标准物质 / 有证参考样品 Reference-Material-Long-Name-2026'][i%5],code:`REF-${String(i+1).padStart(3,'0')}`,spec:['500 mL','10 mL / 50 支','250 mL','4 L','50 g'][i%5],unit:['瓶','盒','个','瓶','瓶'][i%5],qty:i===10?0:i===11?0.125:[24,16,8,6,3][i%5],manufacturer:['参考试剂厂 A','参考耗材厂 B','参考仪器厂 C'][i%3],category:['试剂','耗材','玻璃器皿','试剂','标准物质'][i%5],tracking:i%2?'逐件':'数量',region:i%2?'分析区域':'前处理区域',warehouse:i%2?'耗材库':'试剂库',date:`2026-11-${String(13-i%8).padStart(2,'0')}`,note:i%3===0?'本批次用于方法验证与质量控制。批号、有效期和存放位置以实物标签及入库资料为准；此处为合成的长备注，用于检查完整文字的阅读路径。':'常规检验用。按要求分类存放。'}));
+const orders = Array.from({length:12},(_,i) => ({id:i+1,title:['11月常规检测物资申报','实验方法验证补充物资','前处理耗材补充与标准物质采购'][i%3],code:`SQ-202611-${String(i+1).padStart(3,'0')}`,creator:['演示甲','演示乙','演示丙'][i%3],count:3+i%4,date:`2026-11-${String(13-i%8).padStart(2,'0')}`,status:['已提交','草稿','已撤销'][i%3],progress:['待验收','部分验收','已完成'][i%3],material:materials[i]}));
+const states = Object.fromEntries(Object.keys(views).map(k => [k,{q:'',filters:{},page:1,size:10,expanded:innerWidth>=768}]));
+let view='inventory',detailId=null,detailTab='base',dataState='normal',returnFocus=null,noticeTimer,refreshTimer;
+const isMaterial = () => view==='inventory'||view==='catalog';
+function filterDefinitions(){
+  if(view==='inventory')return [['region','归属区域',['前处理区域','分析区域']],['warehouse','仓库',['试剂库','耗材库']]];
+  if(view==='catalog')return [['category','物资分类',['试剂','耗材','玻璃器皿','标准物质']],['tracking','管理方式',['数量','逐件']]];
+  if(view==='issues')return [['status','状态',['待发放','已发放','已驳回']]];
+  return [['status',view==='acceptance'?'验收进度':'单据状态',view==='acceptance'?['待验收','部分验收','已完成']:['已提交','草稿','已撤销']],['from','开始日期',null],['to','结束日期',null]];
+}
+function rows(){
+  let all=isMaterial()?materials:orders;
+  if(view==='acceptance')all=orders.map(row=>({...row,status:'已提交'}));
+  if(view==='issues')all=orders.map((row,i)=>({...row,title:row.material.name,code:row.material.code,status:['待发放','已发放','已驳回'][i%3]}));
+  const s=states[view];return all.filter(row=>{
+    const text=[row.name,row.title,row.code,row.spec,row.creator,row.material?.name].filter(Boolean).join(' ').toLowerCase();
+    if(!text.includes(s.q.toLowerCase()))return false;
+    return Object.entries(s.filters).every(([key,value])=>!value||(key==='from'?row.date>=value:key==='to'?row.date<=value:key==='status'&&view==='acceptance'?row.progress===value:row[key]===value));
+  });
+}
+function renderNavigation(){
+  $('#navigation').innerHTML=Object.entries(views).map(([key,[label,mark]])=>`<button data-view="${key}" title="${label}" aria-label="${label}" ${key===view?'aria-current="page"':''}>${icon(mark)}<span class="nav-text">${label}</span></button>`).join('');
+  $('#page-title').textContent=detailId?isMaterial()?'物资详情':'单据详情':views[view][0];
+}
+function renderFilters(){
+  const s=states[view];
+  return `<form id="search-form" class="search-form ${s.expanded?'expanded':''}"><label class="search-main">${isMaterial()?'搜索物资':'搜索记录'}<input name="q" aria-label="关键词" maxlength="200" placeholder="${isMaterial()?'名称、编码、规格':'主题、单号、物资、申请人'}" value="${esc(s.q)}"></label><div class="filter-fields" id="filter-fields" ${s.expanded?'':'hidden'}>${filterDefinitions().map(([key,label,options])=>`<label>${label}${options?`<select name="${key}"><option value="">全部${label==='归属区域'?'区域':label==='物资分类'?'分类':label==='管理方式'?'方式':label==='验收进度'?'进度':label==='单据状态'?'状态':label}</option>${options.map(value=>`<option ${s.filters[key]===value?'selected':''}>${esc(value)}</option>`).join('')}</select>`:`<input type="date" name="${key}" value="${esc(s.filters[key]||'')}">`}</label>`).join('')}</div><div class="filter-actions">${ib('ListFilter',s.expanded?'收起筛选':'展开筛选','filters',`aria-expanded="${s.expanded}" aria-controls="filter-fields"`)}<button class="primary" type="submit" title="查询" aria-label="查询" ${dataState==='loading'?'disabled':''}>${icon('Search')}<span class="query-label">查询</span></button></div></form>`;
+}
+function chips(){
+  const s=states[view],defs=Object.fromEntries(filterDefinitions().map(([key,label])=>[key,label]));
+  return Object.entries({q:s.q,...s.filters}).filter(([,v])=>v).map(([key,value])=>`<button class="chip" data-clear="${key}" aria-label="移除${esc(defs[key]||'关键词')}筛选：${esc(value)}">${esc(defs[key]||'关键词')}：${esc(value)}${icon('X')}</button>`).join('');
+}
+function table(rowsToShow,columns){
+  return `<div class="table-wrap" tabindex="0" role="region" aria-label="${esc(views[view][0])}结果"><table class="record-table"><colgroup>${columns.map(c=>`<col class="${c[2]||''}">`).join('')}</colgroup><thead><tr>${columns.map(c=>`<th scope="col" class="${c[3]||''}">${c[0]}</th>`).join('')}</tr></thead><tbody>${rowsToShow.map(row=>`<tr data-row="${row.id}">${columns.map(c=>`<td data-label="${c[0]}" class="${c[3]||''}">${c[1](row)}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`;
+}
+const badge = text => `<span class="tag ${{'已提交':'blue','草稿':'','已撤销':'','待发放':'amber','已发放':'green','已驳回':'','待验收':'amber','部分验收':'blue','已完成':'green'}[text]||''}">${esc(text)}</span>`;
+function nameCell(row){return `<button class="link" data-detail="${row.id}">${esc(row.name||row.title)}</button><span class="secondary">${esc(row.code)}</span>`;}
+function noteCell(row){return `<span class="excerpt">${esc(row.note)}</span>${row.note.length>40?`<button class="link note-toggle" data-note="${row.id}" aria-label="查看${esc(row.name)}的完整备注">全文</button>`:''}`;}
+function columns(){
+  if(view==='inventory')return [['入库时间',r=>r.date,'date','date-cell'],['名称',nameCell,'name','name-cell'],['数量',r=>r.qty,'qty','numeric quantity-cell'],['规格',r=>esc(r.spec),'spec','spec-cell'],['单位',r=>r.unit,'unit','unit-cell'],['厂家',r=>esc(r.manufacturer),'manufacturer','manufacturer-cell'],['备注',noteCell,'note','note-cell']];
+  if(view==='catalog')return [['物资名称 / 编码',nameCell,'name','name-cell'],['规格',r=>esc(r.spec),'spec'],['物资分类',r=>r.category,'category'],['管理方式',r=>r.tracking,'tracking'],['总库存',r=>r.qty,'qty','numeric'],['单位',r=>r.unit,'unit'],['物资备注',noteCell,'note','note-cell']];
+  if(view==='issues')return [['物资名称 / 编码',nameCell,'name','name-cell'],['申请人',r=>r.creator,'person'],['申请数量',r=>`${r.material.qty} ${r.material.unit}`,'count','numeric'],['用途',()=>'<span class="excerpt">常规检测及质量控制。</span>','progress','note-cell'],['创建时间',r=>r.date+' 09:30','created'],['状态',r=>badge(r.status),'status']];
+  return [['申报主题 / 单号',nameCell,'name','name-cell'],['申报人',r=>r.creator,'person'],['明细项数',r=>r.count,'count','numeric'],['验收进度',r=>view!=='acceptance'&&r.status!=='已提交'?'<span class="muted">未进入验收</span>':badge(r.progress),'progress'],['创建时间',r=>r.date+' 09:30','created'],['状态',r=>badge(r.status),'status']];
+}
+function stateMarkup(total){
+  if(dataState==='loading')return `<div class="table-state" role="status" aria-busy="true"><div class="loading-line"></div><h3>正在读取记录</h3><p class="muted">请稍候</p></div>`;
+  if(dataState==='error')return `<div class="table-state error" role="alert">${icon('ClipboardCheck')}<h3>记录读取失败</h3><p class="muted">连接暂不可用，筛选条件已保留。</p><div class="state-actions"><button data-action="refresh">重试</button></div></div>`;
+  if(dataState==='empty'||!total)return `<div class="table-state">${icon('Package')}<h3>${dataState==='empty'?'暂无记录':'没有符合条件的记录'}</h3><p class="muted">${dataState==='empty'?'当前范围尚无业务数据。':'请调整关键词或筛选条件。'}</p>${dataState!=='empty'?'<div class="state-actions"><button data-action="reset">清除筛选</button></div>':''}</div>`;
+  return '';
+}
+function renderList(){
+  const s=states[view],filtered=rows(),total=dataState==='empty'?0:filtered.length,pages=Math.max(1,Math.ceil(total/s.size));s.page=Math.min(s.page,pages);
+  const state=stateMarkup(total);
+  $('#page').innerHTML=renderFilters()+`<div class="result-bar"><span class="result-count">${dataState==='loading'?'读取中':dataState==='error'?'读取未完成':`共 <strong>${total}</strong> 条记录`}</span>${ib('RefreshCw','刷新记录','refresh')}</div><div class="active-filters" aria-label="已生效筛选">${chips()}</div>`+(state||table(filtered.slice((s.page-1)*s.size,s.page*s.size),columns()))+(!state?`<div class="pager"><span>第 ${(s.page-1)*s.size+1}–${Math.min(total,s.page*s.size)} 条 / 共 ${total} 条</span>${ib('ChevronLeft','上一页','prev',s.page===1?'disabled':'')}<button class="current" disabled aria-label="当前第${s.page}页">${s.page}</button>${ib('ChevronRight','下一页','next',s.page===pages?'disabled':'')}<label><span hidden>每页条数</span><select id="page-size" aria-label="每页条数">${[10,20,50].map(n=>`<option value="${n}" ${n===s.size?'selected':''}>${n}条/页</option>`).join('')}</select></label></div>`:'');
+}
+function facts(entries,cls=''){return `<dl class="facts ${cls}">${entries.map(([label,value])=>`<div><dt>${label}</dt><dd>${value}</dd></div>`).join('')}</dl>`;}
+function renderDetail(){
+  const row=(isMaterial()?materials:orders).find(r=>r.id===detailId),m=isMaterial()?row:row.material;
+  const items=isMaterial()?[]:Array.from({length:row.count},(_,i)=>{const item=materials[(row.id-1+i)%materials.length];const received=row.progress==='已完成'||row.progress==='部分验收'&&i===0;return {...item,id:i+1,remaining:received?0:item.qty,receipt:received?'已完成':'待验收'};});
+  const title=isMaterial()?m.name:view==='issues'?m.name:row.title,code=view==='issues'?m.code:row.code;
+  let body=`<section class="detail"><div class="detail-toolbar"><button class="quiet back" data-action="back">${icon('ArrowLeft')}返回${views[view][0]}</button>${ib('RefreshCw','刷新详情','detail-refresh')}</div><div class="detail-heading"><div><h2>${esc(title)}</h2><span class="secondary">${esc(code)}</span></div>${isMaterial()?'<span class="tag green">启用</span>':badge(view==='acceptance'?'已提交':view==='issues'?['待发放','已发放','已驳回'][(row.id-1)%3]:row.status)}</div>`;
+  body+=view==='inventory'?facts([['当前库存',`<span class="quantity number">${m.qty}</span> ${m.unit}`],['规格',esc(m.spec)],['管理方式',m.tracking],['厂家',esc(m.manufacturer)],['归属区域',m.region],['仓库',m.warehouse]]):view==='catalog'?facts([['总库存',`<span class="quantity number">${m.qty}</span> ${m.unit}`],['规格',esc(m.spec)],['管理方式',m.tracking]]):facts([[view==='issues'?'申请人':'申报人',row.creator],['创建时间',row.date+' 09:30'],[view==='issues'?'申请数量':'验收进度',view==='issues'?`${m.qty} ${m.unit}`:row.status==='已提交'||view==='acceptance'?badge(row.progress):'未进入验收']]);
+  if(isMaterial()){
+    body+=`<nav class="detail-tabs" aria-label="详情分类"><button data-tab="base" aria-pressed="${detailTab==='base'}">基本资料</button>${view==='inventory'?`<button data-tab="history" aria-pressed="${detailTab==='history'}">本批次流水</button><button data-tab="units" aria-pressed="${detailTab==='units'}">单件记录</button>`:''}</nav>`;
+    if(detailTab==='base')body+=`<section class="detail-section"><h3>物资资料</h3>${facts([['物资分类',m.category],['单位',m.unit],['CAS号','未填写'],['纯度 / 浓度','未填写'],['存储条件','依实物要求分类存放'],['SDS链接','未填写'],...(view==='inventory'?[['参考批号','BATCH-202611-'+m.id]]:[])])}</section><section class="detail-section"><h3>完整备注</h3><p class="long-text">${esc(m.note)}</p></section>`;
+    else if(detailTab==='history')body+=`<section class="detail-section"><h3>本批次流水</h3>${table([{id:1,date:m.date,qty:m.qty,by:'演示甲'}],[['业务时间',r=>r.date,'date'],['业务类型',()=>'入库','name','name-cell'],['变动数量',r=>`+${r.qty} ${m.unit}`,'qty','numeric'],['操作人',r=>r.by,'person']])}</section>`;
+    else body+=`<section class="detail-section"><h3>单件记录</h3><div class="table-state">${icon('Package')}<h3>${m.tracking==='数量'?'此物资按数量管理':'本批次暂无单件记录'}</h3></div></section>`;
+  }else if(view==='issues')body+=`<section class="detail-section"><h3>领用资料</h3>${facts([['规格',esc(m.spec)],['单位',m.unit],['厂家',m.manufacturer],['归属区域',m.region],['仓库',m.warehouse]])}</section><section class="detail-section"><h3>用途</h3><p class="long-text">常规检测与质量控制。</p></section>`;
+  else body+=`<section class="detail-section"><h3>申报说明</h3><p class="long-text">常规检测与质量控制物资补充。此单仅供布局评审。</p></section><section class="detail-section order-items"><h3>明细与验收进度 · ${row.count} 项</h3>${table(items,[['物资名称 / 编码',r=>`${esc(r.name)}<span class="secondary">${esc(r.code)}</span>`,'name','name-cell'],['规格',r=>esc(r.spec),'spec'],['申报数量',r=>`${r.qty} ${r.unit}`,'count','numeric'],['剩余数量',r=>`${r.remaining} ${r.unit}`,'count','numeric'],['申报厂家',r=>r.manufacturer,'manufacturer'],['归属区域',r=>r.region,'category'],['仓库',r=>r.warehouse,'category'],['用途',()=>'常规检测','note','note-cell'],['验收状态',r=>badge(row.status!=='已提交'&&view!=='acceptance'?'未开始':r.receipt),'status']])}</section>`;
+  $('#page').innerHTML=body+'</section>';
+}
+function render(){renderNavigation();if(detailId)renderDetail();else renderList();}
+function notify(text){clearTimeout(noticeTimer);$('#notice').textContent=text;$('#notice').hidden=false;noticeTimer=setTimeout(()=>$('#notice').hidden=true,2400);}
+function showDialog(title,message){$('#dialog-title').textContent=title;$('#dialog-message').textContent=message;$('#notice-dialog').showModal();}
+function closeAccount(){const account=$('#account');if(account.open&&account.contains(document.activeElement))account.querySelector('summary').focus();account.open=false;}
+function closeNav(){
+  $('#sidebar').classList.remove('open');$('#scrim').classList.remove('open');$('#sidebar').removeAttribute('role');$('#sidebar').removeAttribute('aria-modal');$('#workspace').inert=false;document.body.style.overflow='';$('#menu-toggle').setAttribute('aria-expanded',String(innerWidth>=1200?!document.body.classList.contains('nav-collapsed'):innerWidth>=768&&document.body.classList.contains('nav-expanded')));
+}
+function openNav(){
+  closeAccount();$('#sidebar').classList.add('open');$('#scrim').classList.add('open');$('#sidebar').setAttribute('role','dialog');$('#sidebar').setAttribute('aria-modal','true');$('#workspace').inert=true;document.body.style.overflow='hidden';$('#menu-toggle').setAttribute('aria-expanded','true');$('#sidebar .sidebar-close').focus();
+}
+document.addEventListener('submit',event=>{
+  if(event.target.id!=='search-form')return;event.preventDefault();if(dataState==='loading')return;const form=event.target,from=form.elements.from,to=form.elements.to;
+  if(from&&to&&from.value&&to.value&&from.value>to.value){if($('#filter-fields').hidden)$('[data-action=filters]').click();to.setCustomValidity('结束日期不能早于开始日期');to.reportValidity();return;}
+  const data=new FormData(form),s=states[view];s.q=String(data.get('q')||'').trim();s.filters=Object.fromEntries(filterDefinitions().map(([key])=>[key,String(data.get(key)||'')]));s.page=1;render();
+});
+document.addEventListener('input',event=>{if(event.target.type==='date')document.querySelectorAll('input[type=date]').forEach(input=>input.setCustomValidity(''));});
+document.addEventListener('invalid',event=>{if(event.target.closest('#filter-fields')&&$('#filter-fields').hidden)$('[data-action=filters]').click();},true);
+document.addEventListener('change',event=>{
+  if(event.target.id==='data-state'){clearTimeout(refreshTimer);dataState=event.target.value;detailId=null;render();}
+  if(event.target.id==='page-size'){states[view].size=Number(event.target.value);states[view].page=1;render();$('#page-size').focus();}
+});
+document.addEventListener('click',event=>{
+  const target=event.target.closest('button');if(!target)return;
+  if(target.dataset.view){view=target.dataset.view;detailId=null;detailTab='base';closeNav();render();$('#page-title').setAttribute('tabindex','-1');$('#page-title').focus();window.scrollTo(0,0);return;}
+  if(target.dataset.detail){returnFocus=Number(target.dataset.detail);detailId=returnFocus;detailTab='base';render();window.scrollTo(0,0);$('#page-title').setAttribute('tabindex','-1');$('#page-title').focus();return;}
+  if(target.dataset.note){const m=materials.find(r=>r.id===Number(target.dataset.note));showDialog('完整备注 · '+m.code,m.note);return;}
+  if(target.dataset.tab){detailTab=target.dataset.tab;render();$(`[data-tab="${detailTab}"]`).focus();return;}
+  if(target.dataset.clear){const s=states[view];if(target.dataset.clear==='q')s.q='';else delete s.filters[target.dataset.clear];s.page=1;render();$('input[name=q]').focus();return;}
+  const action=target.dataset.action,s=states[view];
+  if(action==='filters'){s.expanded=!s.expanded;$('#search-form').classList.toggle('expanded',s.expanded);$('#filter-fields').hidden=!s.expanded;target.setAttribute('aria-expanded',String(s.expanded));target.setAttribute('aria-label',s.expanded?'收起筛选':'展开筛选');target.title=s.expanded?'收起筛选':'展开筛选';}
+  if(action==='prev'||action==='next'){s.page+=action==='prev'?-1:1;render();$(`[data-action="${action}"]`).focus();}
+  if(action==='reset'){s.q='';s.filters={};s.page=1;render();$('input[name=q]').focus();}
+  if(action==='back'){detailId=null;render();$(`[data-detail="${returnFocus}"]`)?.focus();}
+  if(action==='refresh'){clearTimeout(refreshTimer);dataState='loading';$('#data-state').value='loading';render();refreshTimer=setTimeout(()=>{dataState='normal';$('#data-state').value='normal';render();$('[data-action=refresh]').focus();},450);}
+  if(action==='detail-refresh')notify('详情已刷新 · 本地合成数据');
+  if(action==='legacy'){closeAccount();showDialog('旧版办理','离线参考稿未连接业务系统。正式二开版保留同源旧版办理入口。');}
+  if(action==='logout'){closeAccount();showDialog('退出登录','此参考稿没有真实登录会话，不会退出任何正在使用的业务系统。');}
+  if(action==='toggle-nav'){if(innerWidth<768)openNav();else if(innerWidth<1200){document.body.classList.toggle('nav-expanded');$('#menu-toggle').setAttribute('aria-expanded',String(document.body.classList.contains('nav-expanded')));}else{document.body.classList.toggle('nav-collapsed');$('#menu-toggle').setAttribute('aria-expanded',String(!document.body.classList.contains('nav-collapsed')));}}
+  if(action==='close-nav'){closeNav();$('#menu-toggle').focus();}
+});
+document.addEventListener('keydown',event=>{
+  if(event.key==='Escape'){closeAccount();if($('#sidebar').classList.contains('open')){event.preventDefault();closeNav();$('#menu-toggle').focus();}}
+  if(event.key==='Tab'&&$('#sidebar').classList.contains('open')){const items=[...$('#sidebar').querySelectorAll('button')],first=items[0],last=items.at(-1);if(event.shiftKey&&document.activeElement===first){event.preventDefault();last.focus();}else if(!event.shiftKey&&document.activeElement===last){event.preventDefault();first.focus();}}
+});
+document.addEventListener('click',event=>{if(!event.target.closest('.account'))closeAccount();});
+matchMedia('(max-width:767px)').addEventListener('change',()=>{closeNav();render();});
+matchMedia('(min-width:1200px)').addEventListener('change',closeNav);
+closeNav();render();
+</script>
+<template id="third-party-notices">
+Lucide icon data - ISC License
+Copyright (c) 2026 Lucide Icons and Contributors
+Permission to use, copy, modify, and/or distribute this software for any
+purpose with or without fee is hereby granted, provided that the above
+copyright notice and this permission notice appear in all copies.
+THE SOFTWARE IS PROVIDED "AS IS" AND THE AUTHOR DISCLAIMS ALL WARRANTIES
+WITH REGARD TO THIS SOFTWARE INCLUDING ALL IMPLIED WARRANTIES OF
+MERCHANTABILITY AND FITNESS. IN NO EVENT SHALL THE AUTHOR BE LIABLE FOR
+ANY SPECIAL, DIRECT, INDIRECT, OR CONSEQUENTIAL DAMAGES OR ANY DAMAGES
+WHATSOEVER RESULTING FROM LOSS OF USE, DATA OR PROFITS, WHETHER IN AN
+ACTION OF CONTRACT, NEGLIGENCE OR OTHER TORTIOUS ACTION, ARISING OUT OF
+OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
+
+Feather-derived icons - The MIT License (MIT)
+Copyright (c) 2013-present Cole Bemis
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+</template>
+</body>
+</html>

@@ -1,0 +1,673 @@
+#AOCI-CODE-VOLUME: 1
+
+===/<repository>/===
+.gitattributes[FV6T]: F:统一文本检出为LF以保持跨平台源码原始字节一致 | R:- | A:所有路径text=auto eol=lf，二进制按Git自动识别 | S:AOCI按原始字节绑定摘要，禁止autocrlf把检出文件全量标为过期
+.gitignore[FS6T]: F:禁止运行数据、秘密、依赖、构建产物及本机AOCI集成配置进入Git | R:- | A:忽略var/runtime/backups/https/artifacts/node_modules、env和日志；保留.env.example | S:前端dist及机器绑定.codex/config.toml不提交，但这不等于源文件不受认知索引管理
+AGENTS.md[SQ8S]: F:规定项目维护、证据与发布边界，以及AOCI认知建立、恢复和批次写入合同 | R:code:docs/CONTEXT.md,code:docs/UI_施工卡.md | A:开工速查；UI按施工卡；变更记入统一记忆/历史/未发布；pwsh7 | S:压缩后须真实重载Overview，不能用摘要重建正式认知；无参数Maintain签发完整批次，禁止截取或凭路径生成语义；已有修改、旧标签和业务数据不可擅自覆盖
+README.md[SG7S]: F:介绍LabOS业务能力、独立开发测试、Art迁移入口及历史发布和部署操作 | R:code:docs/DEVELOPMENT.md,code:docs/CHANGELOG.md | A:Node22.13+与独立PG18；首次设管理员密码；/next/为Art入口 | S:源码0.14.10候选不等于已发布0.14.9资产；分支和运行目录不隔离数据库，旧安装器不含本轮Art重写
+package.json[FV6T]: F:声明LabOS后端版本、Node运行依赖及检查测试打包命令 | R:code:src/server.js,code:scripts/check.js,code:scripts/migrate.js,code:scripts/package.ps1,code:scripts/package-docker.ps1 | A:私有包labos当前版本0.14.10；要求Node至少22.13；固定pg及Excel和扫码依赖；start/dev启动后端；提供check/verify/strict/migrate/test；ZIP与Docker命令调用pwsh脚本 | S:dev的--dev只改变运行目录与默认端口；数据库仍取环境配置，切开发分支或运行dev不会隔离数据库
+
+===/<repository>/.github/release-validation/===
+capture-http-evidence.cjs[TV6T]: F:从已完成的冻结Compose生命周期测试提取匿名HTTP验收报告 | R:code:.github/release-validation/verify-ghcr-anonymous.cjs,code:tests/docker.test.js | A:evidence(anonymous,source,log,frozen)；CLI写入http-anonymous-verification.json | S:派生同一次测试，不新增测试计数；私有草稿下载不构成匿名HTTP证据
+export-ghcr-offline.cjs[OV7M]: F:从已匿名验证的GHCR索引导出双架构三镜像离线包、冻结部署文件和校验和，并可验收离线Compose生命周期 | R:code:.github/release-validation/postgres-image.cjs,code:.github/release-validation/verify-ghcr-anonymous.cjs,code:tests/docker.test.js | A:--prepare-deployment-only仅准备部署字节；--validate导出并测试；输出架构TAR/JSON、SHA256SUMS及报告 | S:不重建镜像；已有包必须字节一致且不覆盖；ARM64生命周期仅QEMU模拟，不代表NAS实机验收
+postgres-image.cjs[TV6S]: F:共享核验官方PostgreSQL18及Caddy双架构镜像身份、离线包元信息和三镜像TAR内容 | R:code:.github/release-validation/export-ghcr-offline.cjs,code:.github/release-validation/verify-ghcr-anonymous.cjs | A:依赖拉取verifyAndPull/verifyHttpsAndPull；镜像检查checkPostgresImage/checkHttpsImage；bundleImages；verifyBundleMetadata；verifySavedBundle | S:先冻结索引及平台/配置摘要再拉取；本地同名标签指向不同索引时拒绝替换
+prepare-validation.cjs[OV7S]: F:核对成功构建日志、冻结标签和私有草稿，下载经摘要核验的正式输入并布置验证脚本 | R:code:.github/release-validation/upstream.json,code:.github/workflows/publish-image.yml | A:settings、verifyBuildEvidence、verifyDraft；CLI读取RELEASE_TAG/FROZEN_COMMIT/INDEX_DIGEST/DRAFT_RELEASE_ID/BUILD_RUN_ID并生成冻结配置与来源报告 | S:仅接受私有预发布草稿；输入使用独占写入，不覆盖已有文件；下载重定向仅限官方HTTPS域
+upload-draft-assets.cjs[OV8S]: F:汇总并核对镜像、数据库、离线包、HTTPS及备份门禁，只向既有GitHub草稿补齐缺失验收资产 | R:code:.github/release-validation/verify-postgresql.cjs,code:.github/release-validation/verify-https.cjs,code:.github/release-validation/verify-runtime-backup.cjs,code:.github/release-validation/postgres-image.cjs | A:verifyAsset(remote,local)；--execute-after-gates执行上传，默认只提示；生成draft-upload-report.json，保留草稿 | S:门禁必须绑定同一次Actions运行与Docker守护进程；原始或既有资产不得替换；失败仅输出安全错误码
+upstream.json[FV4T]: F:记录发布验证辅助脚本的上游提交、文件对象版本及本地适配说明 | R:code:.github/release-validation/prepare-validation.cjs | A:repository、commit、successfulRunId、files、adaptations；commit供准备阶段记录helperSource | S:-
+verify-ghcr-anonymous.cjs[TV8L]: F:核验官方GHCR匿名访问、双架构镜像身份及冻结ZIP，并隔离执行已发布Compose的安装、持久化和清理验收 | R:code:.github/release-validation/postgres-image.cjs,code:tests/docker.test.js,code:deploy/docker-compose.yml,code:deploy/docker-compose.local.yml | A:--self-check离线自检；--execute-after-public-confirmed配合--index-digest或LABOS_EXPECTED_INDEX_DIGEST执行；写ghcr-anonymous-verification.json | S:索引摘要须外部确认；清空继承DOCKER/LABOS/COMPOSE变量并使用空凭据目录；冻结Compose失败保留标记夹，不能宣称NAS实机验收
+verify-https.cjs[TV7S]: F:用隔离Caddy与LabOS容器核验自动HTTPS配置、主机发现、首次设置、同源账号及重建持久化 | R:code:.github/release-validation/postgres-image.cjs,code:deploy/docker-compose.yml | A:assertAutoHttpsEvidence(value)；--self-check或--execute-after-image-gates；输出https-verification.json与安全诊断 | S:TLS客户端不发SNI且验证证书，仅信任测试CA；自动地址须来自唯一规范宿主接口；不安装系统CA
+verify-postgresql.cjs[TV6T]: F:将已通过的冻结Compose生命周期及日志绑定为全新PostgreSQL18持久化验收证据 | R:code:.github/release-validation/verify-ghcr-anonymous.cjs,code:tests/docker.test.js | A:assertFreshGate(gate,anonymous)；--self-check或--verify-captured-compose-evidence；输出postgresql-verification.json | S:只派生同一次已执行测试，不另运行测试，也不覆盖SQLite迁移或已有数据升级
+verify-runtime-backup.cjs[TR7S]: F:用冻结PowerShell备份脚本完成合成业务的真实备份与空库恢复，核验表、附件历史、权限、密钥元数据及HTTPS | R:code:scripts/backup-runtime.ps1,code:src/schema.js,code:deploy/docker-compose.yml | A:assertRuntimeBackupEvidence、assertNativeContainerImage；--self-check或--execute-after-image-gates；输出runtime-backup-verification.json | S:空目标以单事务pg_restore恢复，逐表比对后才启动应用；逻辑转储不复制活动PGDATA；仅使用合成数据
+
+===/<repository>/.github/workflows/===
+publish-image.yml[OV8L]: F:按版本标签构建双架构GHCR镜像、冻结包及草稿，并以独立验证作业完成部署门禁和草稿资产补齐 | R:code:.github/release-validation/prepare-validation.cjs,code:.github/release-validation/verify-ghcr-anonymous.cjs,code:.github/release-validation/export-ghcr-offline.cjs,code:.github/release-validation/upload-draft-assets.cjs,code:scripts/package.ps1,code:deploy/Dockerfile | A:push v*或workflow_dispatch；publish/package/verify_deployment作业；输出版本镜像、私有预发布草稿及验收工件 | S:validation_only只核验既有标签和私有草稿，不构建或发布；既有版本来源冲突即失败；发布串行且不中断，通过后仍保留草稿
+
+===/<repository>/config/===
+.env.example[FC5T]: F:给出本机端口、管理员初始化、独立PostgreSQL连接和运行目录变量示例 | R:code:src/server.js | A:PORT、LABOS_ADMIN_USER/PASSWORD、DATABASE_URL、LABOS_RUNTIME_DIR | S:普通Node启动不自动加载此文件；密码留空走首次设密，不回退SQLite
+
+===/<repository>/config/label-templates/===
+label-38.5x30.5-0deg.json[FU5S]: F:保存38.5×30.5毫米标签的零度内容布局与二维码和基础文本位置 | R:code:src/public/material-labels.js | A:schema1；纸宽38.5高30.5；rotation0；毫米坐标与字号；零偏移 | S:隐藏字段保留旧越界坐标不参与可见布局检查，启用前须重新校准
+label-38.5x30.5-90deg.json[FU5S]: F:保存38.5×30.5毫米实纸的九十度内容布局，安排二维码、名称和库位批次 | R:code:src/public/material-labels.js | A:schema1；纸宽38.5高30.5；rotation90；毫米坐标与字号；零偏移 | S:只旋转内容，不交换物理纸宽和走纸长；隐藏字段启用前需重新核对边界
+
+===/<repository>/deploy/===
+.env.example[FC4T]: F:提供部署环境变量的可选覆盖示例，说明独立PostgreSQL目录、运行身份及HTTPS主机配置 | R:code:deploy/docker-compose.yml,code:deploy/docker-compose.local.yml | A:LABOS_IMAGE；LABOS_PORT/ADMIN_USER；LABOS_UID/GID；LABOS_DATA_DIR；LABOS_HTTPS_HOST/PORT | S:示例镜像仍为0.14.2，不能当作0.14.10配套默认值。
+Caddyfile[FN5T]: F:配置旧HTTPS叠加部署的内部证书与LabOS反向代理，关闭管理端口和HTTP自动跳转 | R:code:deploy/docker-compose.https.yml | A:LABOS_HTTPS_HOST；443入口；labos:3000上游 | S:新版完整YML不使用此文件，而使用初始化容器生成的配置。
+Dockerfile[OV6T]: F:基于Node24构建生产应用镜像，安装生产依赖并包含服务端、迁移及许可证，以node用户运行 | R:code:src/server.js,code:scripts/migrate.js,code:package-lock.json | A:VERSION/VCS_REF构建参数；PORT=3000；LABOS_RUNTIME_DIR=/var/lib/labos；/api/auth/me健康检查 | S:不构建或复制frontend/dist；健康检查只要求HTTP200，不能证明用户已登录。
+Dockerfile.dockerignore[FV4T]: F:为应用镜像限定依赖清单、服务端、SQL迁移和许可证构建输入，排除运行数据及秘密 | R:code:deploy/Dockerfile | A:先拒绝全部，再按规则放行；排除env、数据库、运行目录、Git及node_modules | S:frontend不在白名单；新增其COPY必须同步调整此文件。
+docker-compose.https.yml[OV4T]: F:为0.6.1及更早配套基础YML叠加Caddy内部证书HTTPS代理，独立持久化证书和配置 | R:code:deploy/Caddyfile | A:LABOS_HTTPS_HOST必填且不含协议或端口；LABOS_HTTPS_PORT默认8443；./https/data及config；只读绑定Caddyfile且不自动创建源文件 | S:禁止与0.6.2及以后已含HTTPS的完整YML合并。
+docker-compose.infrastructure.yml[OV3T]: F:提供独立PostgreSQL16和MinIO基础设施示例，使用命名卷保存数据库与对象文件 | R:- | A:PostgreSQL5432；MinIO9000及控制台9001；postgres_data/minio_data卷；MinIO使用latest镜像 | S:占位凭据须替换；此示例不是当前PG18四服务部署。
+docker-compose.local.yml[OV7S]: F:编排0.14.10离线四服务部署：初始化运行目录、PostgreSQL18、非root应用和Caddy，按初始化及数据库就绪依赖启动 | R:code:src/init-runtime.js,code:src/https-config.js,code:deploy/docker-compose.yml | A:全部镜像pull_policy=never；应用固定labos:0.14.10；LABOS_DATA_DIR/UID/GID；LABOS_PORT/HTTPS_HOST/HTTPS_PORT；共享postgres-password文件；runtime与https持久化目录 | S:须先导入三镜像；初始化用host网络选IP；PG18已有数据但秘密丢失会拒绝启动，升级须一并保留runtime和https。
+docker-compose.yml[OV7T]: F:编排候选0.14.10在线四服务部署，由初始化容器准备目录和HTTPS配置，随后启动PostgreSQL18、非root应用及Caddy | R:code:src/init-runtime.js,code:src/https-config.js,code:deploy/docker-compose.local.yml | A:LABOS_IMAGE默认GHCR0.14.10；LABOS_DATA_DIR/UID/GID；LABOS_PORT/HTTPS_HOST/HTTPS_PORT；PGDATA=/var/lib/postgresql/18/docker；共享postgres-password文件；runtime与https持久化目录 | S:文件标记候选未发布；初始化用host网络选IP；PG18已有数据但秘密丢失会拒绝启动，升级须同时保留runtime和https。
+
+===/<repository>/deploy/windows-art/===
+README.zh-CN.txt[SV5T]: F:说明Windows本地测试安装、首次自行设密、开始菜单启停、独立数据保留及故障日志入口 | R:code:deploy/windows-art/labos-art.iss,code:deploy/windows-art/launcher.cjs,code:scripts/package-art-windows.cjs | A:面向Win10 1903+/Win11 x64；仅本机回环、无预置密码和业务示例、卸载保留测试数据 | S:本地测试不等于NAS验收；含随机数据库密码的配置不得公开
+labos-art.iss[OV6S]: F:定义每用户Windows安装器、独立数据目录向导、启停快捷方式及升级卸载前的停止门禁 | R:code:scripts/package-art-windows.cjs,code:deploy/windows-art/launcher.cjs,code:deploy/windows-art/run.vbs | A:编译需PayloadDir、OutputDir、ProductVersion、BuildId；可用DATADIR指定本地数据目录，写UTF-8 data-dir.txt | S:升级必须沿用原程序目录；停机失败即拒绝安装或卸载，不随卸载删除数据
+launcher.cjs[OR7M]: F:管理独立Windows测试实例的目录认领、私有PostgreSQL初始化、后端监督、回环控制及浏览器启动 | R:code:deploy/windows-art/server-entry.cjs,code:deploy/windows-art/run.vbs,code:deploy/windows-art/labos-art.iss,code:tests/art-windows-package.test.js | A:main支持start/serve/stop/status及--data-dir/--no-open；控制端仅GET /status、POST /stop并校验x-labos-control | S:不得复用他库监听或按PID猜杀；pg_ctl启动输出接文件，避免继承管道阻塞
+postgres-utf8.manifest[FL5T]: F:为包内PostgreSQL原生进程声明UTF-8活动代码页以支持中文程序路径与用户名 | R:code:scripts/package-art-windows.cjs,code:deploy/windows-art/labos-art.iss,code:tests/art-windows-package.test.js | A:amd64程序集LabOS.PostgreSQL.UTF8；activeCodePage=UTF-8 | S:只嵌入打包副本，不改官方原始归档
+run.vbs[EV5T]: F:从Windows快捷方式隐藏启动随包Node与launcher，等待结果并将失败提示和退出码返回宿主 | R:code:deploy/windows-art/launcher.cjs,code:deploy/windows-art/labos-art.iss | A:默认start，仅接受start或stop，其他动作退出2；非零结果弹出日志位置提示 | S:使用随包Node且分别引用完整路径，避免空格路径执行错误
+server-entry.cjs[ER5T]: F:装载安装包中的业务后端，并在监督进程输入管道关闭时退出当前后端 | R:code:src/server.js,code:deploy/windows-art/launcher.cjs | A:装载./application/src/server.js；stdin end触发process.exit(0) | S:保留stdin监听，保证关闭本安装监督管道即可停止其后端
+
+===/<repository>/docs/===
+BACKUP_RESTORE.md[SR7T]: F:说明四服务Compose的PostgreSQL18逻辑备份、附件与HTTPS状态归档及空隔离目标恢复流程 | R:code:scripts/backup-runtime.ps1,code:deploy/docker-compose.local.yml,code:docs/SYNOLOGY.md | A:PowerShell7 Backup/Verify命令；备份目录与秘密保管要求；空库恢复及业务复验步骤 | S:停应用和HTTPS但保持PG运行，不复制活动PGDATA；Verify不等于恢复验收；归档含口令及CA私钥，不得公开
+BARTENDER_AGENT.md[SH4S]: F:保留BarTender Windows助手的历史安装、队列处理、后台停止、回执恢复及母版派生操作说明 | R:code:docs/LABEL_PRINTING.md,code:docs/BARTENDER_INTEGRATION.md | A:旧版CMD菜单与PS1参数；0.8.2配置、纸张和预览合同；旧电脑清理指引 | S:0.9.0已撤除；网页移除不卸载旧Windows登录任务
+BARTENDER_INTEGRATION.md[SH4S]: F:保留BarTender2016原生模板、COM打印、授权差异与Windows接入实现的历史分析及验证边界 | R:code:docs/BARTENDER_AGENT.md,code:docs/LABEL_PRINTING.md | A:2016接口与许可对照；命名数据源和BTXML示例；历史实施与验收记录 | S:0.9.0已撤除；模板图或模拟通过不证明授权和USB出纸
+CHANGELOG.md[SV6L]: F:统一记录未发布变更、各正式或候选版本的功能、兼容迁移、验证及交付状态 | R:code:docs/DEVELOPMENT.md,code:docs/MEMORY.md,code:docs/HISTORY.md,code:package.json | A:未发布区记录业务与认知工具变更；版本条目新版本在前；区分开发、最终交付和部署证据 | S:保留全部旧记录；正式发布才归入真实版本和日期；后补文档不得移动冻结标签或重打旧附件
+CONTEXT.md[SG6T]: F:提供开工速查，概括项目架构、常用命令、功能文件地图、CSS覆盖链和维护禁令 | R:code:docs/DEVELOPMENT.md,code:docs/UI_ART_NATIVE_CAPABILITIES.md,code:src/server.js,code:src/database.js | A:命令表、模块定位表、样式编辑位置与交付格式；顶部记录当前Art授权范围 | S:旧前端后加载样式覆盖前者，压缩层不得直接编辑；历史只读迁移限制须按顶部授权更正理解
+DEVELOPMENT.md[SV7L]: F:约定开发目录、隔离运行与测试、分支版本、冻结打包、镜像发布和回退，并保留各阶段交付背景 | R:code:docs/MEMORY.md,code:docs/HISTORY.md,code:docs/CHANGELOG.md,code:scripts/package.ps1,code:deploy/docker-compose.yml | A:开发/测试环境命令；源码ZIP和Docker交付流程；当前预览归属与历史状态更正 | S:分支与运行目录不隔离PG；同版本输入变化或产物损坏时拒绝覆盖；静态及VM检查不能替代业务或真实浏览器验收
+EXCEL_IMPORT_EXPORT.md[SB6T]: F:说明物资信息、期初与库存回导及历史报表的工作表选择、填写规则和导入错误处理 | R:code:src/material-xlsx.js,code:src/materials.js,code:docs/MATERIAL_API.md,code:docs/BACKUP_RESTORE.md | A:现行物资信息10列与库存13列；旧模板兼容；文件/行数/单件上限及错误定位 | S:库存回导只追加新草稿，确认会新增库存，不恢复原流水和单件码；金额脱敏文件仅供查看，不能当完整回导
+GREATERWMS_FEASIBILITY.md[SB5S]: F:对照固定GreaterWMS源码与LabOS业务，评估流程、界面借鉴、整站迁移差异和无损替换门槛 | R:code:docs/MATERIAL_WORKFLOW_SIMPLIFICATION_V2.md,code:src/materials.js,code:src/material-lab.js,code:src/server.js | A:ASN/DN及库存逻辑对照；三条迁移路线；功能保留矩阵与隔离验证条件 | S:结论是固定源码的有限静态分析，不是迁移实现；master与new分支许可不同，不可跨分支套用
+HISTORY.md[SG5L]: F:按时间追加需求、决策、实施、失败重跑、验证和交付事件，保留项目演进依据 | R:code:docs/MEMORY.md,code:docs/CHANGELOG.md,code:docs/DEVELOPMENT.md | A:日期与事件标题索引；记录原因、结果、证据及遗留；包含AOCI安装、索引建立与认证边界 | S:历史限制须结合后续更正读取；保留失败记录；嵌套检查不重复计数，索引对齐不代替完整认知认证
+LABEL_PRINTING.md[SH6M]: F:指导永久单件码的系统打印、标签布局校准、模板保存及现场排错，并保留旧打印路径历史 | R:code:src/public/material-labels.js,code:config/label-templates/label-38.5x30.5-0deg.json,code:config/label-templates/label-38.5x30.5-90deg.json,code:docs/SCANNING_HTTPS.md | A:纸宽/走纸长、内容0°/90°、范围及首张试打；JSON模板与浏览器保存；硬件验收边界 | S:内容90°不交换实体页宽高，校准沿实体纸轴；模板按浏览器origin保存；PDF或预览不证明USB送料与出纸
+MATERIALS_OPTIMIZATION.md[SB5S]: F:保留0.9.4基线的物资痛点核查、既有能力、交互与导入改造设计及待确认取舍 | R:code:docs/OPTIMIZATION_PLAN.md,code:docs/EXCEL_IMPORT_EXPORT.md,code:docs/MATERIAL_API.md | A:R1至R12需求对照；期初/申报/验收/领用/效期/扫码建议；版本切分和拍板项 | S:假设、四列模板、FEFO和错误回填是当时建议，不等于当前已实现；现行字段合同须查Excel及API说明
+MATERIAL_API.md[SB7M]: F:定义物资会话API的输入输出、权限、版本、幂等、记账、原单、分次到货资料与备份兼容合同 | R:code:src/materials.js,code:src/material-lab.js,code:src/material-xlsx.js,code:src/schema.js,code:migrations/0006-material-arrivals.sql | A:/api/materials字典与资料；申报/批验/固定修订；到货文件版本；库存/单件/扫码/领用；Excel及schema8恢复 | S:顶部新合同优先；批验与资料独立提交，未知结果保留原键原正文；拒收不抵需求；旧打印API自0.9.0撤除
+MATERIAL_CATALOG_DESIGN.md[SB6S]: F:记录物资主档与申报解耦的已确认设计、验收就地匹配建档、厂家备注链路、库存七列及迁移取舍 | R:code:src/materials.js,code:docs/MATERIAL_API.md,code:docs/OPTIMIZATION_PLAN.md | A:申报仅显式关联；验收权限内匹配或建档；身份键为名称规格单位；厂家按批次拆分；历史快照保留 | S:文内行号和版本切分属于0.9.4设计基线，不是现行发布事实；历史缺厂家不猜测回填。
+MATERIAL_WORKFLOW.md[SW6M]: F:保留物资申报、受控修订、分批验收、库存流水及角色权限的早期方案与后续替代决策，定义来源可追溯的业务闭环 | R:code:docs/MATERIAL_API.md,code:docs/DEVELOPMENT.md,code:docs/prototypes/material-workflow.html | A:多人草稿与管理员提交；修订保留原版；实际合格数量入库；期初与调整流水；XLSX和备份验收目标 | S:继续SQLite与提交前建档是已被后续决策替代的历史建议；10至30人是需求，不是压测结论。
+MATERIAL_WORKFLOW_SIMPLIFICATION.md[SW6M]: F:保存三入口与按单验收的简化设计、纸单核对、厂家差异、分次清单版本及离线原型验证，并注明后续实现状态 | R:code:docs/MATERIAL_WORKFLOW_SIMPLIFICATION_V2.md,code:docs/MATERIAL_API.md,code:docs/prototypes/material-workflow-simple.html | A:整批事务验收；固定修订打印与二维码；arrivalId关联清单；资料权限与完整备份；同次替换保留历史 | S:旧文拟新增端点已在后续实现，不能作现行缺口；固定原单须取不可变申报投影，不能给动态requestView贴修订号。
+MATERIAL_WORKFLOW_SIMPLIFICATION_V2.md[SW6T]: F:记录连续申报和本次实际到货的优化提案，分析重复录入与切页成本，列出Art落地阶段及功能不丢的验收要求 | R:code:docs/UI_ART_NATIVE_CAPABILITIES.md,code:src/materials.js,code:frontend/src/views/materials/workbench.vue | A:文内状态为待确认方案；本单可覆写默认值；连续增行；明确选择到货行；取得arrivalId后上传；权限与历史保持 | S:草稿新增没有通用幂等合同，丢响应先查证而不自动重发；入库与之后资料上传仍是两个事务。
+MEMORY.md[SG7L]: F:汇集LabOS需求、维护惯例、实现验收与发布部署事实，索引当前Art原生候选、AOCI建立状态及历次替代决策 | R:code:docs/DEVELOPMENT.md,code:docs/HISTORY.md,code:docs/CHANGELOG.md,code:docs/UI_ART_NATIVE_CAPABILITIES.md | A:按需检索当前与历史；追加新事实并注明被替代的旧结论；统一版本说明；禁止记录秘密和业务正文 | S:分支不隔离数据库；预览start每次新建空库，非恢复入口；旧包不含后续原生迁移；AOCI对齐不等于完整认知认证通过
+OPTIMIZATION_PLAN.md[SG5S]: F:基于0.9.4静态源码归纳性能、安全、数据和前端结构问题，提出先测量再做低风险改进及后续治理的分阶段方案 | R:code:src/server.js,code:src/database.js,code:docs/THIRD_PARTY.md | A:P0测量基线；P1索引缓存安全与迁移；P2结构治理；P3按数据决定；新增依赖先核许可 | S:文中当前指0.9.4字面行为，不是现行运行观测或已证实缺陷；全局写锁须有争用证据才收窄。
+PLAN_SYNC_REVIEW.md[SQ5T]: F:记录2026年10月23日方案与0.11.0实现及发布物的逐项差距，说明后续0.11.1交付如何补充核对快照 | R:code:docs/优化方案.md,code:docs/UI_施工卡.md,code:docs/EXCEL_IMPORT_EXPORT.md,code:docs/CHANGELOG.md | A:A至F与T1至T4覆盖表；源码与公开交付分层；冻结附件摘要；备份恢复行数矛盾及验证边界 | S:预排版本号不能证明功能完成；文内201至5000行恢复缺陷已由页首后续交付补充，不作当前未修复结论。
+SCANNING_HTTPS.md[SN6S]: F:说明手机实时扫码所需可信HTTPS与相机授权、群晖自动地址配置、实例根证书信任及旧HTTPS叠加部署的历史边界 | R:code:src/https-config.js,code:src/init-runtime.js,code:docs/SYNOLOGY.md | A:LABOS_HTTPS_HOST自动或显式主机；默认8443；生成runtime/https-config/Caddyfile；公开root.crt安装；同源ZXing资源与HTTP回退 | S:只导出root.crt而不导出私钥；警告页继续访问不等于信任；HTTP200须同时核对证书名称与非空正文，不能代替真机扫码验收。
+SYNOLOGY.md[SV7L]: F:提供群晖在线或离线四服务部署、运行目录、更新备份和数据库排障指导，保留旧PG与SQLite步骤及独立UI测试站证据 | R:code:deploy/docker-compose.yml,code:deploy/docker-compose.local.yml,code:docs/BACKUP_RESTORE.md,code:docs/SCANNING_HTTPS.md | A:同版本镜像与YML配套；按架构导入三镜像；首次自设管理员；持久化runtime与https；UID/GID保持；在线与本地配置二选一 | S:群晖须预建bind父目录；升级不得遗失秘密和CA；同IP不同端口共享Cookie，独立测试站须另用浏览器配置；历史版本入口不代表最新版。
+THIRD_PARTY.md[SV6S]: F:登记服务端、Art前端、扫码内含组件、图标及Windows运行时的固定来源、许可正文、打包变换与尚未证实的供应链边界 | R:code:package-lock.json,code:frontend/upstream.json,code:scripts/package-art-windows.cjs,code:src/public/material-scan.js | A:保留原版权许可；独立前端锁文件；包清单记录来源摘要；扫码使用同源vendor；Windows资源变换前后摘要；未签名测试安装器 | S:包装层MIT不替代内含组件许可；worker-f仅有元数据声明；四个PG程序经包内UTF8资源变换，不能称官方原字节二进制。
+UI_ART_LAYOUT_OPTIMIZATION_PLAN.md[SU6M]: F:记录Art五类列表及分组详情的布局诊断、渐进筛选和响应式方案，衔接独立原型、获准施工及Windows隔离测试交付 | R:code:docs/UI_施工卡.md,code:docs/prototypes/ui-art-workbench.html,code:scripts/package-art-windows.cjs | A:唯一账户栏；语义化查询与生效条件；真实分页；库存七字段；长名称与全文；原型和生产验收分开 | S:前段未开始状态已由第12节实施取代；该Windows包仍是当时只读范围，不包含后续Art原生写入迁移。
+UI_ART_MALL_ADOPTION_PLAN.md[SU6S]: F:将Art公开基础组件的搜索、工具栏和表格组织映射到LabOS，界定商城证据边界并记录B/C物资工作区的本地候选实施 | R:code:docs/UI_施工卡.md,code:docs/prototypes/ui-material-operations.html,code:src/public/material-acceptance.js | A:保留库存七字段与验收八列；名称主显；真实状态筛选；权限并发与未知结果保护；D/E另行排期 | S:指定商城只到登录验证码页，公开固定树无商城源码，不能称页面实测或复刻；本地B/C完成不等于已发布或NAS升级。
+UI_ART_MIGRATION.md[SU7S]: F:记录Art迁移基线、真实API接入、会话权限、独立运行与分期交付，并指向当前原生重写验收范围 | R:code:docs/UI_ART_NATIVE_CAPABILITIES.md,code:docs/UI_施工卡.md | A:frontend原生入口与/next/兼容；历史原单保留ID/revision | S:当前原生重写说明替代早期只读阶段；源码、本地验收与旧包及NAS状态分别认定
+UI_ART_NATIVE_CAPABILITIES.md[SU7S]: F:以模块动作矩阵归档Art原生页面、真实API映射、共享保护、冻结输入、分层验收和待验边界 | R:code:docs/UI_ART_MIGRATION.md,code:docs/UI_施工卡.md,code:frontend/src/api/labos-client.ts | A:已实现、专项已验、集成证据、原合同边界四级状态口径 | S:入口、编译或Mock不等于全部业务验收；第8节补证不与第7节整仓回归叠加计总
+UI_CONSOLIDATED_PLAN.md[SU7M]: F:汇总V1空间规则、refined视觉层级和compact详情连续性，定义V2增量、业务保留边界及实施发布证据 | R:code:docs/UI_施工卡.md,code:docs/UI_LAYOUT_BALANCE_PLAN.md,code:docs/prototypes/ui-unified-v2.html | A:列表流式、按需切单全宽验收、详情同级导航、同DOM手机重排 | S:保留的待确认文字属历史阶段；不得以原型删减正式八列或覆盖固定原单及未知写入合同
+UI_DESIGN_SYSTEM.md[SU8L]: F:定义UI2.0设计令牌、信息架构、组件、L/D/F/B页面骨架、同DOM双端响应式与可访问性验收 | R:code:docs/UI_施工卡.md,code:docs/prototypes/ui-redesign.html,code:docs/prototypes/ui-mobile.html | A:颜色字号间距令牌、四类页面骨架、桌面与手机组件及验收规范 | S:本文件是设计稿，不证明所列待办及批量能力已上线；具体施工授权和后续替代范围以施工卡核对
+UI_LAYOUT_BALANCE_PLAN.md[SU6M]: F:记录布局密度V1的空间错配诊断、六类参考页、实施验收，以及官方设计系统和iLab/refined评审取舍 | R:code:docs/UI_CONSOLIDATED_PLAN.md,code:docs/UI_施工卡.md,code:docs/prototypes/ui-layout-balance.html | A:列表充分用宽；短表单760px、详情1120px、设置1040px | S:实施记录替代前文待确认状态；原型、静态、正式业务和NAS证据分层，后补研究不重置交付状态
+UI_REMEDIATION_STATUS.md[SQ5T]: F:核对0.13.1的R0至R2排版、表格与断点交付，保留首轮失败、专项修复、发布补记和未验范围 | R:code:docs/UI_整改方案.md,code:docs/CHANGELOG.md | A:- | S:252项为去重合并而非一次全绿整轮；当时R3/R4留后不能直接当作当前完成状态
+UI_REVIEW.md[SU6T]: F:归档0.14.3前端源码UI审查、未知写入反馈等风险、布局改进顺序及后续0.14.4验收补记 | R:code:docs/UI_施工卡.md,code:docs/UI_整改方案.md,code:src/public/material-acceptance.js | A:- | S:静态条件风险不等于浏览器失败；验收补记仅覆盖点明范围，历史问题不能直接视为当前未修复清单
+UI_REVIEW_0.13.0.md[SU5M]: F:基于冻结0.13.0截图及源码，按P0至P2与T1至T8归类布局、交互和排版问题，提出U1至U3整改及验收 | R:code:docs/UI_整改方案.md,code:docs/UI_WORKSPACE_OPTIMIZATION.md | A:- | S:历史版本问题和建议不是当前缺陷结论；静态UI审计通过不能证明布局及真实操作可用
+UI_SHADCN_REFERENCE.md[SU5T]: F:说明shadcn风格离线HTML的布局、合成交互、来源许可、摘要与浏览器验证边界，供视觉评审 | R:code:docs/prototypes/ui-shadcn-reference.html,code:docs/UI_ART_MALL_ADOPTION_PLAN.md | A:原生HTML/CSS/JavaScript，无CDN及组件库依赖 | S:未安装React或shadcn；模拟验收及CSV不等于真实事务或正式Excel，旧摘要核对不是新跑浏览器
+UI_WORKSPACE_OPTIMIZATION.md[SU6S]: F:提出并回溯W1至W4页壳、物资库与设置拆分、记录工作区及多级返回改造，映射0.13.0实施和交付边界 | R:code:docs/prototypes/ui-workspace-compact.html,code:docs/UI_施工卡.md,code:src/public/workspace.js | A:- | S:全部库存totalQtyM与批次qtyM分开；一屏优先不禁止滚动；原型368项与正式及CI证据不混计
+UI_整改方案.md[SU7L]: F:将0.13.0复查转为R0至R4逐文件和选择器施工指令，规定授权表、覆盖顺序、断点修复及验收回滚门禁 | R:code:docs/UI_REVIEW_0.13.0.md,code:docs/UI_施工卡.md,code:docs/UI_REMEDIATION_STATUS.md | A:R0至R1至R2后再做R3/R4；首轮0.13.1限定R0至R2 | S:禁止改压缩行、第二模板、旧类名及CSS加载序；批次回滚连同JS、审计和测试，不能只退CSS
+UI_施工卡.md[SU8L]: F:把UI规范和历次授权落实为文件及选择器级施工指令，规定Art原生全功能迁移、布局交互和验收边界 | R:code:docs/UI_DESIGN_SYSTEM.md,code:docs/UI_ART_NATIVE_CAPABILITIES.md,code:frontend/src/assets/styles/labos.css,code:scripts/ui-audit.js | A:文件级改动表与覆盖顺序；Art页面/按钮/入口迁移合同；字号、控件、响应式及状态保护要求；隔离验证与交付证据要求 | S:第21节替代17/18/20只读限制，但不授权发布或NAS升级；禁止iframe或旧app.js冒充原生；固定ID/revision不切最新；旧回归和安装包不是本轮证据
+优化方案.md[SB6L]: F:汇总0.9.4基线的业务需求、源码事实和A至F施工路线，覆盖申报验收解耦、库存明细、退库、录入减负与效期扫码 | R:code:docs/PLAN_SYNC_REVIEW.md,code:docs/UI_施工卡.md,code:src/migrations.js | A:R1至R14需求、分批依赖、迁移兼容及回归交付规约 | S:预排版本和215静态数不是实际交付；迁移表按顶部校正用name列；旧行号和后续批次需对照同步记录
+派活模板.md[SQ3T]: F:提供给人类复制的单任务委派模板，用明确文件范围、命令断言和原文交付要求拆分有依赖的大任务 | R:code:docs/CONTEXT.md | A:任务、范围、验收、交付、硬规矩五段模板 | S:仅供人类派活，不替代当前维护及界面施工约定
+
+===/<repository>/docs/licenses/npm/===
+fflate-0.8.3-MIT.txt[SV3T]: F:保存fflate0.8.3的MIT许可全文及2026年Arjun Barrett版权声明，供依赖分发保留 | R:code:docs/THIRD_PARTY.md | A:免费使用、修改、分发及销售授权；副本或实质部分须保留版权与许可声明；按原样提供及免责条款 | S:-
+graceful-fs-4.2.11-ISC.txt[SV3T]: F:保存graceful-fs4.2.11的ISC许可及Isaac Z. Schlueter、Ben Noordhuis和贡献者2011至2022年版权声明 | R:code:docs/THIRD_PARTY.md | A:任何目的可免费或收费使用、复制、修改及分发；所有副本保留版权与许可；无担保及损失责任排除 | S:-
+node-int64-0.4.0-MIT.txt[SV3T]: F:保存node-int640.4.0的MIT授权正文及2014年Robert Kieffer版权，作为传递依赖随附许可 | R:code:docs/THIRD_PARTY.md | A:免费使用、复制、修改、合并、发布、转授权和销售；副本或实质部分保留版权与许可；原样提供且无担保 | S:-
+pg-8.23.1-MIT.txt[SV3T]: F:保留PostgreSQL客户端pg8.23.1的MIT全文及Brian Carlson2010至2021年版权声明 | R:code:docs/THIRD_PARTY.md | A:无限制使用、修改、分发、转授权或销售；副本或实质部分附版权与许可；排除适销、适用及不侵权担保和相关责任 | S:-
+pg-cloudflare-1.4.1-MIT.txt[SV3T]: F:随pg-cloudflare1.4.1依赖留存MIT许可，正文署名Brian Carlson并记2010至2021年版权 | R:code:docs/THIRD_PARTY.md | A:免费取得软件后的使用、复制、修改和商业分发授权；副本或实质部分保留原声明；按原样提供并排除担保及责任 | S:-
+pg-connection-string-2.14.1-MIT.txt[SV3T]: F:保存pg-connection-string2.14.1的MIT全文及2014年Iced Development版权，支持依赖许可随包留存 | R:code:docs/THIRD_PARTY.md | A:允许使用、合并、发布、转授权及销售；副本或实质部分包含版权与许可声明；软件无担保且作者不承担相关责任 | S:-
+pg-int8-1.0.1-ISC.txt[SV3T]: F:保留pg-int81.0.1的ISC授权与免责原文，版权归2017年Charmander | R:code:docs/THIRD_PARTY.md | A:任意目的有偿或无偿使用、复制、修改和分发；全部副本保留版权与许可；排除担保及使用、数据或利润损失责任 | S:-
+pg-pool-3.14.0-MIT.txt[SV3T]: F:保存pg-pool3.14.0的MIT许可全文，保留2017年Brian M. Carlson版权信息 | R:code:docs/THIRD_PARTY.md | A:自由使用、复制、修改、合并、发布、分发及销售；副本或实质部分保留版权和许可；原样提供及无担保免责 | S:-
+pg-protocol-1.16.1-MIT.txt[SV3T]: F:保留pg-protocol1.16.1随附的MIT许可及Brian Carlson2010至2021年版权，供组件分发引用 | R:code:docs/THIRD_PARTY.md | A:免费使用、修改、发布、转授权及销售软件；所有副本或实质部分附版权与许可；按原样提供并免除作者相关责任 | S:-
+pg-types-2.2.0-MIT.txt[SV3T]: F:随附pg-types的MIT许可全文，保留Brian M. Carlson的2014年版权声明 | R:code:docs/THIRD_PARTY.md | A:免费使用修改合并发行再许可及销售；副本或实质部分须保留版权与许可；按原样提供且无担保免责 | S:-
+pgpass-1.0.5-MIT.txt[SV3T]: F:保存pgpass发行包的MIT授权原文及Hannes Hörl的2013至2016年版权记录 | R:code:docs/THIRD_PARTY.md | A:允许免费使用复制修改和再分发等利用；副本或实质部分保留版权及许可；不提供适用性或不侵权担保 | S:-
+postgres-array-2.0.0-MIT.txt[SV3T]: F:保留postgres-array随附的MIT许可和Ben Drucker版权署名，供组件发行时随附 | R:code:package-lock.json | A:允许使用复制修改合并发布再许可和销售；保留版权与许可通知；按原样供给并排除担保及损害责任 | S:-
+postgres-bytea-1.0.1-MIT.txt[SV3T]: F:保存postgres-bytea的MIT许可全文及Ben Drucker署名，不改变原始授权条件 | R:code:package-lock.json | A:免费取得广泛软件利用与再分发权；副本或实质部分须包含原版权和许可；作者不担保亦不承担相关损害责任 | S:-
+postgres-date-1.0.7-MIT.txt[SV3T]: F:随附postgres-date的MIT授权正文，记录Ben Drucker版权归属及再分发条件 | R:code:package-lock.json | A:允许复制修改发布再许可及销售；所有副本或实质部分保留版权和许可通知；无明示或默示担保 | S:-
+postgres-interval-1.2.0-MIT.txt[SV3T]: F:保留postgres-interval的Ben Drucker版权声明与MIT许可原文，作为发行随附法律文本 | R:code:package-lock.json | A:免费授予使用修改合并再分发及销售权；副本或实质部分必须保留声明；按原样且排除担保和责任 | S:-
+read-excel-file-9.3.12-MIT.txt[SV3T]: F:保存read-excel-file的MIT许可全文，保留2018年gitlab.com/catamphetamine版权声明 | R:code:docs/THIRD_PARTY.md | A:允许自由利用修改发行再许可和销售；副本或实质部分保留版权及许可；不保证商品性适用性或不侵权 | S:-
+saxen-11.2.0-MIT.txt[SV3T]: F:随附saxen的MIT许可，保留Vopilovskii Konstantin与Nico Rehwaldt两份版权声明 | R:code:docs/THIRD_PARTY.md | A:允许免费复制修改发布再许可及销售；副本或实质部分须保留上述版权和许可；按原样提供且无担保免责 | S:-
+split2-4.2.0-ISC.txt[SV3T]: F:保存split2随附的ISC许可及Matteo Collina的2014至2018年版权声明 | R:code:docs/THIRD_PARTY.md | A:允许为任何目的有偿或无偿使用复制修改分发；所有副本保留版权与许可；不保证商品性适用性且排除损害责任 | S:-
+tagged-tag-1.0.0-MIT.txt[SV3T]: F:保留tagged-tag的MIT许可正文及Sindre Sorhus版权署名，供发行与来源核对 | R:code:docs/THIRD_PARTY.md | A:允许免费使用复制修改合并发行再许可及销售；副本或实质部分保留版权和许可；按原样无担保 | S:-
+type-fest-5.10.0-CC0.txt[SV4S]: F:保存type-fest随附的CC0 1.0 Universal法律全文，说明权利放弃、失效兜底许可及限制免责声明 | R:code:docs/THIRD_PARTY.md | A:尽法律允许不可撤销放弃著作及相关权利；放弃失效时适用兜底授权；允许商业利用；不涉及商标与专利；不担保亦不清理第三方权利 | S:-
+type-fest-5.10.0-MIT.txt[SV4T]: F:保留type-fest的MIT许可全文及Sindre Sorhus版权声明，作为锁定依赖的随附许可 | R:code:docs/THIRD_PARTY.md | A:允许使用、修改及分发；副本或实质部分须附版权与许可声明；无担保 | S:-
+types-emscripten-1.41.6-MIT.txt[SV4T]: F:归档Emscripten类型依赖的MIT条款及Microsoft Corporation版权声明 | R:code:docs/THIRD_PARTY.md | A:允许使用、修改、再许可及售卖；副本或实质部分保留声明；按现状免责 | S:-
+unzipper-esm-0.13.3-MIT.txt[SV4T]: F:保留Near Infinity Corporation的2012至2013年MIT许可与Nikolay Kuchumov派生提交归属 | R:code:docs/THIRD_PARTY.md | A:使用、修改及分发获MIT授权；副本保留版权许可；无担保 | S:派生提交同属MIT；不能只留原仓声明而删去派生版权
+write-excel-file-4.1.1-MIT.txt[SV4T]: F:保存Excel导出依赖的MIT正文及2018年gitlab.com/catamphetamine版权署名 | R:code:docs/THIRD_PARTY.md | A:允许使用、修改及分发；副本或实质部分附原版权许可；按现状无担保 | S:-
+xtend-4.0.2-MIT.txt[SV4T]: F:随附xtend的MIT许可，保留Raynos在2012至2014年的版权声明与责任限制 | R:code:docs/THIRD_PARTY.md | A:允许使用、修改、再许可和售卖；副本或实质部分须保留版权及许可 | S:-
+
+===/<repository>/docs/licenses/zxing-wasm/===
+Apache-2.0-wrapper.txt[SV5M]: F:保存C++桥接层的Apache2.0全文及Nu-book、Axel Waggershauser和Ze-Zheng Wu版权署名 | R:code:docs/THIRD_PARTY.md | A:版权及专利授权；分发附许可、修改声明与适用NOTICE；不授商标；无担保 | S:就本作品提起专利侵权诉讼会终止其专利许可；额外担保仅由提供者自行承担
+Apache-2.0-zxing-cpp.txt[SV5M]: F:归档ZXing-C++的Apache2.0使用、再分发、专利、商标与责任条款及应用许可附录 | R:code:docs/THIRD_PARTY.md | A:分发带许可、修改标记及适用NOTICE；保留相关归属；无担保和商标授权 | S:附录的年份和姓名是通用占位模板，不是实际版权人；专利诉讼可触发授权终止
+BSD-3-Clause-zint.txt[SV5T]: F:保存libzint头文件的BSD三条款正文及2009至2025年Robin Stuart版权归属 | R:code:docs/THIRD_PARTY.md,code:docs/licenses/zxing-wasm/LICENSE-zint-origin.txt | A:源码留声明条件免责；二进制随附文档再现；未经书面许可不得借项目或贡献者名背书 | S:此条款不代表Zint所有组件均为BSD，适用范围须结合原始改许可说明
+LICENSE-stb.txt[SV4T]: F:保存stb的MIT与Unlicense双选全文，含2017年Sean Barrett版权和公共领域奉献声明 | R:code:docs/THIRD_PARTY.md | A:MIT或Unlicense任选；MIT选项保留版权许可；两者均按现状无担保 | S:项目采用MIT选项；具体构建revision未有证据时不作推断
+LICENSE-zint-origin.txt[SV5T]: F:保存Zint于2013年由GPL改许可的原始说明，交代后端BSD范围及作者和文档保留条件 | R:code:docs/THIRD_PARTY.md,code:docs/licenses/zxing-wasm/BSD-3-Clause-zint.txt | A:不移除Robin Stuart及贡献者姓名；文档保留英式英语 | S:改BSD仅限后端及共享库，前端和Qt4后端仍为GPL，不能外推全项目
+MIT-zxing-wasm.txt[SV3T]: F:保留zxing-wasm包装层的MIT全文及2023年Ze-Zheng Wu版权声明，作为随附许可 | R:code:docs/THIRD_PARTY.md | A:免费使用、修改、分发、转授权及销售；副本或实质部分保留版权与许可；按原样提供并排除担保和责任 | S:仅包装层许可，不替代内含ZXing与Zint的许可
+
+===/<repository>/docs/prototypes/===
+material-workflow-simple.html[SU5M]: F:提供三主入口物资流程的离线交互原型，以合成记录演示按单验收、差异展开、到货资料与库存衔接 | R:code:docs/MATERIAL_WORKFLOW_SIMPLIFICATION.md,code:docs/MATERIAL_WORKFLOW_SIMPLIFICATION_V2.md | A:单行/选中项/整单验收与拒收校验；到货轮次文件和替换版本；固定原单HTML下载与打印准备；领用、角色和离开保护演示 | S:记录与文件仅内存保存，刷新重置；原单下载是HTML，二维码不可扫描；入库不连接生产API或数据库
+material-workflow.html[SU4S]: F:用离线合成数据展示协同申报、提交锁定、留痕修订、分批验收与库存批次的早期工作流原型 | R:code:docs/MATERIAL_WORKFLOW.md | A:申报单/验收/库存切页；三角色权限模拟；明细与字典表单；缩放整数数量金额、验收快照与修订记录 | S:刷新还原模拟状态；Excel入口仅示意，不连接真实业务
+ui-art-workbench.html[SU5M]: F:以独立合成数据提供Art工作区布局评审稿，展示五个物资视图、搜索密度、详情和响应式导航 | R:code:docs/UI_ART_LAYOUT_OPTIMIZATION_PLAN.md,code:docs/UI_施工卡.md | A:库存/资料库/申报/验收/领用视图；筛选、10/20/50分页与返回焦点；正常/空/载入/失败状态；账户菜单和手机抽屉演示 | S:不接业务API或真实会话；旧版办理仅历史演示，其生产保留要求已被施工卡21的完整原生迁移授权替代
+ui-layout-balance.html[SU4M]: F:提供列表、按单验收、库存、档案、表单详情和设置的离线布局平衡V1样例 | R:code:docs/UI_LAYOUT_BALANCE_PLAN.md | A:搜索与高级条件、分页及空态；申报单选择和差异展开；限宽编辑/详情及返回状态；编号示例、手机导航和同表DOM重排 | S:数据仅在内存变化；验收只校验、不入库，不能作正式业务模板
+ui-material-operations.html[SU5L]: F:提供借鉴商城组织方式的LabOS物资工作区离线参考，比较列表层级、八列验收、详情与工具入口 | R:code:docs/UI_ART_MALL_ADOPTION_PLAN.md,code:docs/UI_施工卡.md | A:筛选/分页及长备注；逐行/选中/整单验收、结果中断和原操作重试；三级详情返回；本页CSV下载和本地编辑 | S:不是Art商城还原；模拟记录仅内存保存、刷新重置；操作键去重不证明真实事务或幂等，工具预览不等于已接业务
+ui-mobile.html[SU3S]: F:以多个390×844 iframe并排展示同一UI2.0原型的手机工作台、物资流程、扫码和模板视口 | R:code:docs/prototypes/ui-redesign.html,code:docs/UI_DESIGN_SYSTEM.md | A:iframe的view/sheet查询参数入口；桌面版、骨架和规范链接；手机交互与尺寸核对清单 | S:它是离线预览壳，不是独立手机业务实现或实机验收
+ui-redesign.html[SU4L]: F:展示LabOS UI2.0的跨页面布局、物资流程、四类页面骨架和设计令牌，作为离线结构参考 | R:code:docs/UI_DESIGN_SYSTEM.md,code:docs/prototypes/ui-mobile.html | A:data-view切页；同DOM抽屉/sheet与手机表格标签；验收单选联动和批次展开；view/sheet查询参数直达 | S:静态样例和局部交互，不执行真实业务提交或扫码
+ui-refined-material.html[SU4L]: F:呈现物资申报与验收的精修视觉参考，比较下划线页签、工具分层、申报选单和明细展开排版 | R:code:docs/UI_CONSOLIDATED_PLAN.md | A:申报/验收页签切换与accept哈希入口；厂家/位置行同步展开；主操作和行按钮的本地动画反馈；响应式样例 | S:不接后端；多数按钮仅视觉占位或动画，不能据此宣称功能完成
+ui-shadcn-reference.html[SU5L]: F:以原生HTML/CSS/JavaScript提供shadcn风格的离线LabOS布局参考，保留合成物资工作区交互 | R:code:docs/UI_SHADCN_REFERENCE.md | A:搜索/快捷/高级筛选与分页；八列验收、未知结果和原内容重试模拟；限宽表单与三级详情；内存编辑和当前页CSV下载 | S:未安装React或shadcn组件；全部业务状态仅内存，刷新重置；模拟验收不构成真实事务、幂等或业务验收
+ui-unified-v2.html[EU4L]: F:独立离线V2合并布局原型，演示申报、库存、物资库和档案筛选分页，以及按单验收、详情、表单和设置 | R:code:docs/UI_CONSOLIDATED_PLAN.md | A:浏览器直接打开；内存合成数据；10/20/50分页与原内容重试模拟 | S:不连业务API或数据库；原型登记不等于库存事务、真实幂等或生产验收
+ui-workspace-compact.html[EU4S]: F:以合成物资演示紧凑工作区、六类入口、按高度分页、同DOM手机记录卡、多级返回和未保存保护 | R:code:docs/UI_WORKSPACE_OPTIMIZATION.md | A:离线浏览；3条或38条样本；搜索、分区、详情及表单本地交互 | S:版本和账号是示例；保存、扫码及退出仅反馈，不写库或执行真实操作
+
+===/<repository>/docs/research/===
+MATERIAL_OPEN_SOURCE.md[SB5S]: F:对照ERP、库存与实验室开源项目，区分协作申报、修订、收货、单件位置及许可的参考点和缺口，并保留有限实施映射 | R:code:docs/MATERIAL_API.md,code:docs/CHANGELOG.md,code:src/materials.js | A:- | S:官方资料或源码研究不是候选运行验收；有限实施映射替代对应旧时态，不能把候选全部能力算作本项目功能
+
+===/<repository>/frontend/===
+.env.example[FC5T]: F:提供Art开发环境的隔离LabOS API代理目标及遗留根URL示例，供Vite读取 | R:code:frontend/vite.config.ts | A:LABOS_API_PROXY_URL=http://127.0.0.1:3003；VITE_LABOS_LEGACY_URL=/ | S:仅开发参考，代理应指隔离LabOS API，不得指向生产数据实例
+LICENSE[SV4T]: F:保留Art前端上游的MIT许可全文及2025年SuperManTT版权署名 | R:code:frontend/UPSTREAM.md | A:允许使用、修改及分发；副本或实质部分须保留版权许可；按现状无担保 | S:-
+README.md[SU6T]: F:说明Art早期迁移阶段、隔离开发命令、同源Cookie代理、空白预览和构建部署目录 | R:code:frontend/vite.config.ts,code:frontend/UPSTREAM.md,code:docs/UI_ART_NATIVE_CAPABILITIES.md | A:pnpm install/dev/build；frontend/dist产物；/next/开发入口 | S:只读迁移边界为历史阶段，当前能力另查矩阵；禁跑上游清理或向官方演示输入真实凭据
+UPSTREAM.md[SV5T]: F:记录Art官方与初始Gitee导入修订、MIT归属、侧栏补丁、示例清理更正及原始副本保留边界 | R:code:frontend/upstream.json,code:frontend/LICENSE,code:docs/UI_ART_MIGRATION.md | A:来源与修订记录、独立包锁文件、上游代码归属 | S:最新版与迁移候选结论是2026-11-02快照，不代表今天状态；禁对本目录运行破坏性上游清理
+index.html[EU6T]: F:提供中文LabOS前端HTML入口，声明移动视口、浅色方案和Vue挂载根并加载ESM主程序 | R:code:frontend/src/main.ts,code:frontend/vite.config.ts | A:lang=zh-CN；#app挂载点；type=module加载/src/main.ts | S:此文件引用源码入口；静态部署使用Vite构建产物，不能直接当独立离线成品
+package.json[FV6S]: F:声明独立Art前端私有ESM包、Vue与Element Plus等依赖和类型检查构建、开发及格式化命令，不替代根服务端依赖清单 | R:code:frontend/pnpm-lock.yaml,code:frontend/vite.config.ts,code:package.json | A:dev绑定127.0.0.1:3006且strictPort；build先vue-tsc再Vite；Node至少20.19；pnpm至少8.8；独立前端依赖树 | S:本包0.0.0不是LabOS业务发布号；版本范围不等于实际安装版本，精确解析以本目录锁文件为准。
+tsconfig.json[FV5T]: F:配置Art前端严格TypeScript检查、DOM环境及源码路径别名 | R:code:frontend/vite.config.ts,code:frontend/package.json | A:ESNext模块和目标；node模块解析；Vue JSX保留；vite/node/Element全局类型；include源码与Vue、排除JS/产物/依赖；skipLibCheck | S:类型路径别名不生成运行时解析，须与Vite别名同步；类型检查不等于实际业务运行
+upstream.json[FV4T]: F:固定记录Art官方来源提交、稳定Release、核实日期与前一Gitee基线和许可 | R:code:frontend/UPSTREAM.md | A:repository与commit；latestRelease=v3.0.2；verifiedAt=2026-11-02；previousCommit；license=MIT | S:latestRelease是核实当日快照，不证明当前线上最新版
+vite.config.ts[FV7T]: F:配置Art的/next/构建基址、同源API代理、Vue与样式插件、自动声明和本地开发预览 | R:code:frontend/package.json,code:frontend/src/main.ts,code:frontend/src/types/import/components.d.ts | A:回环3006严格端口；非/next请求代理LABOS_API_PROXY_URL或3003；changeOrigin=false；固定frontend模式及art-migration-2；构建dist；SCSS预注入主题和混合宏 | S:保留浏览器Host以满足后端Origin检查；代理须另指隔离API；构建会清dist且插件可改声明；前端标识不是业务发布版本号
+
+===/<repository>/frontend/src/===
+App.vue[EU6T]: F:装配根路由、常驻会话恢复与Element Plus全局配置，根据用户语言选择中英文并在挂载阶段初始化主题和过渡 | R:code:frontend/src/components/labos/SessionRecovery.vue,code:frontend/src/store/modules/user.ts | A:RouterView；SessionRecovery；zh/en语言；z-index=3000；默认组件尺寸；卡片无阴影 | S:恢复组件拒绝换账号接管旧页并退出误登录者，保留原页输入，不把旧账号草稿交给新身份。
+env.d.ts[FV4T]: F:补齐Vite环境、缺少类型的第三方模块和构建版本常量声明 | R:code:frontend/vite.config.ts | A:引用vite/client；第三方模块补声明；qrcode.vue属性与枚举及默认any导出；__APP_VERSION__声明为字符串 | S:类型声明不会加载库或在运行时提供版本值
+main.ts[EU7T]: F:启动Art原生前端，恢复真实LabOS会话并装配状态、路由、国际化与最终样式 | R:code:frontend/src/App.vue,code:frontend/src/api/auth.ts,code:frontend/src/router/index.ts | A:先保留ID/revision映射旧原单hash；初始化Pinia后读取会话；记录版本并恢复有效账号；只注册ripple；依次导入Tailwind/上游SCSS/labos.css；挂载#app | S:会话读取失败仍挂载并保留sessionError；401事件只提示原账号恢复，不清空当前页输入
+
+===/<repository>/frontend/src/api/===
+auth.ts[II7T]: F:将真实LabOS会话与登录响应校验并映射成Art账号、角色和按钮权限，提供当前会话及登录失效判断 | R:code:frontend/src/api/labos-client.ts,code:src/server.js,code:frontend/src/store/modules/user.ts | A:GET /api/auth/me；POST /api/auth/login；userInfo拆分逗号角色；fetchGetUserInfo无用户时抛401 | S:实际认证使用同源Cookie，本适配器不签发或刷新JWT；角色和按钮映射不是服务端动作授权。
+labos-client.ts[IN8S]: F:统一同源LabOS JSON请求、结构化错误和账号校验，提供固定修订历史链接映射及整数缩放展示 | R:code:src/server.js,code:frontend/src/api/auth.ts,code:frontend/src/components/labos/SessionRecovery.vue | A:仅/api/路径且拒绝反斜线换行；same-origin凭据；默认15秒或传入signal；LabosError含status/code/uncertain/errors；401广播会话失效；旧hash保留ID及revision | S:写入的网络或JSON解析失败及HTTP5xx都标未知，不证明回滚，也不自动重试；本层没有CSRF令牌，同源fetch限制不等于服务端全路由Origin校验。
+material-tools.ts[IB7T]: F:为物资维护页封装查询写入与文件下载，构造库存批次身份并以BigInt校验小数数量和金额、编码待上传文件 | R:code:frontend/src/api/labos-client.ts,code:frontend/src/views/materials/tools.vue,code:src/materials.js | A:/api/materials前缀；MaterialOperation；批次五字段；精度与安全整数限制；文件非空且最多5MiB；可选xlsx后缀预检 | S:批次身份不含厂家，不能把厂家展示片段当独立余额；writeMaterial本身不锁定或安全重试，由调用页保留原操作与未知状态。
+material-workbench.ts[AW8S]: F:支撑原生物资办理的操作状态机、验收草稿与请求校验，处理精确数量金额、厂家建档、单件码、到货文件和固定原单报表路径 | R:code:frontend/src/api/labos-client.ts,code:frontend/src/views/materials/workbench.vue,code:src/materials.js | A:WorkOperation冻结JSON正文与可选UUID幂等键；busy/uncertain保护；数量三位金额两位；单件1至1000且唯一；清单1至10份单份5MiB总15MiB；固定ID/revision下载 | S:仅服务端明确支持幂等的动作可标idempotent，未知重试复用同正文和键；非幂等未知禁止重发；草稿逐行保存不等于整单原子保存，入库和后续资料上传仍为两事务。
+materials.ts[IB7T]: F:定义物资档案、库存、能力和分页响应类型，提供只读列表详情、查询白名单及按200条逐页取得完整候选的辅助读取 | R:code:frontend/src/api/labos-client.ts,code:src/materials.js,code:frontend/src/views/materials/list.vue | A:/meta；/catalog；/stock/batches带detail=1；/catalog/:id解包catalog；allRows核验items与total；listQuery仅保留字符串白名单 | S:allRows依据每页返回的total继续读取，不保证跨请求一致快照；detail=1的厂家拆行展示不改变批次身份或建立厂家独立成本账。
+native-admin.ts[IG7T]: F:适配账号角色、导航工作台、审计与回收站API，生成未知提交的人工核对意图，并提供受保护下载、CSV和结构化导入错误展示 | R:code:frontend/src/api/labos-client.ts,code:frontend/src/views/management/index.vue,code:src/server.js | A:/api/users及permissions；ui-config与dashboard；audit及trash；writeAdmin；同源下载401通知；CSV公式前缀防护 | S:核对意图只标passwordChanged而不保存密码正文；管理接口无通用幂等重试合同，未知结果须核对服务器，不能从刷新成功推断原写入结果。
+native-navigation.ts[AU7T]: F:将真实导航目标映射为原生路由，按权限筛选排序并补齐保留功能入口，提供路径归属与受限登录回跳校验 | R:code:frontend/src/router/modules/index.ts,code:frontend/src/views/index/index.vue,code:src/server.js | A:七类记录模块；modulePath/canOpenModule；shellNavigation按path去重；safeNativeRedirect只允许运行业务白名单并回退库存 | S:materials可进入是全员业务入口，不授予验收或金额权限；服务端强制隐藏的people/permissions/datahub/trash键由壳按权限补一份入口。
+records.ts[IB8S]: F:定义七类通用记录的字段分区、角色范围和动作可见性，封装真实记录与附件读写、载荷保真及模块CSV导出 | R:code:frontend/src/api/labos-client.ts,code:frontend/src/views/records/index.vue,code:src/server.js | A:/api/records查询新增与PUT；修改携带version；/api/files读取上传；模块与安全ID校验；返回结构验证；CSV带BOM并防公式注入 | S:保留旧data未知键和原金额数量，不能套物资千分/分整数合同；写响应格式无效也标未知且不自动重发；前端角色及分区判定不能替代服务端对旧记录和新载荷的双重权限校验。
+system-manage.ts[IU5T]: F:从本地原生路由模块和当前用户buttons权限生成Art菜单列表，不再读取外部演示菜单API | R:code:frontend/src/router/modules/index.ts,code:frontend/src/api/native-navigation.ts,code:frontend/src/store/modules/user.ts | A:fetchGetMenuList返回异步路由数组；BusinessRecords按任一可读记录模块保留；其他顶层按路径模块过滤 | S:此处只过滤顶层路由，不递归授权子页；数据及实际动作权限仍由路由保护与服务端裁决。
+user-import.ts[II6T]: F:解析账号CSV的引号转义及跨行文本，识别中英文表头与真实角色，保留源行列定位并生成最多200条账号导入载荷 | R:code:frontend/src/api/native-admin.ts,code:frontend/src/views/management/index.vue,code:src/server.js | A:parseAccountCsv/userImportRows；必有账号和角色；拒绝重复未知列及账号；角色去重；sourceRow/sourceColumns；密码列可选 | S:账号密码按文本处理以保留前导零，密码不trim；角色中文名优先匹配且歧义拒绝；新账号密码、最后管理员及整批写入仍须服务端校验。
+workflow-query.ts[IW6T]: F:规范申报、验收和领用的状态筛选与分页参数，将验收列表映射到完整申报单查询并构造受限详情路径 | R:code:frontend/src/views/materials/workflow.vue,code:src/materials.js | A:workflowStatuses；workflowQuery/ListPath/DetailPath；page正安全整数；pageSize仅10/20/50；申报验收支持from/to；详情ID为正安全整数文本 | S:验收实际查requests且status=submitted、acceptanceStatus独立；领用不发送日期；日期仅校验YYYY-MM-DD形状，不能当完整日历合法性验证。
+
+===/<repository>/frontend/src/assets/styles/core/===
+app.scss[CU5M]: F:提供Art全局进度条、容器边框/阴影模式、全屏表格、徽章和加载定位等基础外观 | R:code:frontend/src/assets/styles/index.scss,code:frontend/src/assets/styles/labos.css,code:frontend/src/main.ts | A:nprogress主题色；data-box-mode两种卡片模式；art-table-card/art-full-height；全屏与loading修正；徽章及移动端点击样式 | S:main.ts在本层后加载labos.css，业务页最终样式还受该覆盖层控制
+dark.scss[CU4T]: F:补充暗色主题下Element Plus和富文本编辑器的背景、文字、工具栏、代码块与边框颜色 | R:code:frontend/src/assets/styles/index.scss,code:frontend/src/assets/styles/core/tailwind.css,code:frontend/src/hooks/core/useTheme.ts | A:html.dark的el/w-e变量；dark下编辑器、下拉、表格和引用覆盖；代码块排除统一文字继承 | S:-
+el-dark.scss[CU3T]: F:把Element Plus依赖提供的暗黑主题CSS变量纳入应用SCSS构建 | R:code:frontend/src/assets/styles/index.scss,code:frontend/package.json | A:Sass导入element-plus/theme-chalk/src/dark/css-vars.scss | S:-
+el-light.scss[FU4T]: F:在Sass编译阶段配置Element Plus亮色语义色、按钮交互色及消息框/浮层默认圆角 | R:code:frontend/vite.config.ts | A:forward公共var.scss；colors含白黑与成功/警告/危险/错误；button、messagebox、popover配置映射 | S:-
+el-ui.scss[CU5L]: F:统一覆盖Element Plus控件尺寸、表单标签、分页、弹窗、菜单和选择器外观，并提供窄屏及暗色适配 | R:code:frontend/src/assets/styles/index.scss,code:frontend/src/assets/styles/core/tailwind.css,code:frontend/src/assets/styles/labos.css | A:36px默认组件高度与半径变量；分页和表单；dialog/message/dropdown；select/tree与按钮层级；640/1180px响应规则 | S:el-dialog__body保留relative定位以兼容弹窗内分页跳转点击区域；业务覆盖层在其后加载
+md.scss[CU3L]: F:提供Markdown文章标题、正文、引用、代码行号、语法颜色、表格图片和任务列表的富文本阅读样式 | R:code:frontend/src/assets/styles/core/tailwind.css | A:markdown-body容器；line-numbers-mode；暗色代码/文字覆盖；550px标题适配；代码标记和任务列表选择器 | S:当前main/index样式链及组件未导入，不表示Markdown已接入
+mixin.scss[CU4S]: F:为SCSS调用者提供文本截断、居中、动画、形状、占位符、透明背景和浏览器前缀等混合宏 | R:code:frontend/vite.config.ts | A:ellipsis/userSelect；absoluteCenter/circle；animation；placeholder；betterTransparentize/browserPrefix；border/backdropBlur | S:-
+reset.scss[CU4T]: F:重设WebKit滚动条轨道、滑块、按钮及暗色配色，形成全局滚动外观基线 | R:code:frontend/src/assets/styles/index.scss,code:frontend/src/assets/styles/core/tailwind.css | A:8px纵向条与0高度横向条；轨道及hover滑块；隐藏滚动按钮；dark主题覆盖 | S:-
+router-transition.scss[CU4S]: F:为Vue页面切换提供淡入淡出和四方向滑入的命名过渡样式，集中管理时长、位移与缓动 | R:code:frontend/src/assets/styles/index.scss,code:frontend/src/config/setting.ts | A:fade、slide-left/right/top/bottom的enter/leave类；transition-config函数与slide-transition宏；默认0.25s和15px | S:-
+tailwind.css[CU6M]: F:建立Art明暗主题颜色令牌及Tailwind主题映射，提供布局、边框、过渡和卡片标题工具样式 | R:code:frontend/src/main.ts,code:frontend/vite.config.ts,code:frontend/src/assets/styles/core/el-ui.scss | A:root/dark语义色与灰阶变量；dark类变体；theme颜色映射；custom圆角；flex/边框/过渡工具；art-card-header | S:-
+theme-animation.scss[FU4T]: F:为View Transition的新旧根图层定义0.5秒圆形裁剪，并按html.dark交换动画方向和叠放层级 | R:code:frontend/src/utils/ui/animation.ts,code:frontend/src/assets/styles/index.scss | A:clip关键帧；--x/--y/--r及背景变量；view-transition伪元素 | S:坐标半径和主题状态由JS提供，此样式不会独立触发主题切换
+theme-change.scss[FU4T]: F:在主题切换期间抑制子树普通过渡，同时保留Element Plus开关内部节点的短过渡 | R:code:frontend/src/utils/ui/animation.ts,code:frontend/src/assets/styles/index.scss | A:.theme-change子树transition归零；开关core/action保留0.3秒 | S:只作用于该类名控制的子树，不能当作全局禁用所有动画
+
+===/<repository>/frontend/src/assets/styles/custom/===
+one-dark-pro.scss[FU3T]: F:提供Highlight.js深色语法配色，区分注释、关键字、字符串、类型和符号并支持代码横向滚动 | R:- | A:.hljs与token类的颜色、粗体和链接下划线规则 | S:保留样式未被当前主样式入口导入，不能据此认定高亮主题已启用
+
+===/<repository>/frontend/src/assets/styles/===
+index.scss[FU6T]: F:聚合reset、应用、Element Plus明暗主题、路由切换及主题过渡的上游全局样式入口 | R:code:frontend/src/main.ts,code:frontend/src/assets/styles/labos.css,code:frontend/src/assets/styles/core/theme-animation.scss | A:以SCSS @use固定引入全局基础及主题规则 | S:main先导入本入口再导入labos.css；业务覆盖不能被误判为仍使用上游最终默认样式
+labos.css[FU7S]: F:覆盖Art为LabOS统一页壳、账户、搜索表格、空态、详情和登录排版，定义窄屏触控与同DOM记录卡重排 | R:code:frontend/src/main.ts,code:frontend/src/views/index/index.vue,code:frontend/src/views/materials/list.vue | A:labos类与颜色令牌；1199/767/359断点；手机44px控件及16px输入 | S:在上游SCSS后加载；手机顺序依赖真实列语义类及data-label，不另建表；原生侧栏宽度由壳定义
+native-admin.css[FU6T]: F:为原生管理、工作台、审计和回收页面提供工具栏、双列表单、权限组、指标、模块列表和写入核对排版 | R:code:frontend/src/views/management/index.vue,code:frontend/src/views/dashboard/index.vue,code:frontend/src/assets/styles/labos.css | A:native类布局；1000px降两列、767px表单与权限等改单列 | S:由多页面以非scoped样式引入并叠加labos基础规则，不是仅对某个管理组件隔离生效
+
+===/<repository>/frontend/src/assets/svg/===
+loading.ts[FU3T]: F:导出四点环形SVG字符串，以主题色填充并用1.6秒旋转和错峰透明度动画表现加载 | R:code:frontend/src/utils/ui/loading.ts | A:fourDotsSpinnerSvg；40×40视框；--theme-color颜色输入 | S:仅提供图形字符串，锁屏和实例生命周期由loadingService负责
+
+===/<repository>/frontend/src/components/core/banners/art-basic-banner/===
+index.vue[CU4M]: F:保留上游基础横幅，组合标题副标题插槽、独立按钮、可配置背景图与暗色流星装饰 | R:code:frontend/src/store/modules/setting.ts | A:ArtBasicBanner；title/subtitle/button/default槽；click/buttonClick；高度与按钮图像流星配置 | S:当前LabOS视图未调用；按钮区域是div，不能推定具备原生按钮键盘语义
+
+===/<repository>/frontend/src/components/core/banners/art-card-banner/===
+index.vue[CU3S]: F:提供图片、标题、描述及可选主操作和取消操作的纵向居中卡片横幅，默认使用项目logo | R:- | A:ArtCardBanner；height/image/title/description/button/cancelButton属性；click/cancel事件 | S:当前LabOS视图未调用；主操作和取消控件为div而非原生按钮
+
+===/<repository>/frontend/src/components/core/base/art-back-to-top/===
+index.vue[CU3T]: F:观察主滚动区，超过300px时过渡显示返回顶部图标，点击调用共享方法立即归零滚动位置 | R:code:frontend/src/hooks/core/useCommon.ts | A:ArtBackToTop；观察#app-main；无对外属性或事件 | S:仅挂载时绑定已存在的滚动区；当前原生壳未调用此保留组件
+
+===/<repository>/frontend/src/components/core/base/art-logo/===
+index.vue[CU3T]: F:以本地集合图标呈现LabOS品牌标记 | R:- | A:无组件参数；可访问名称为LabOS | S:-
+
+===/<repository>/frontend/src/components/core/base/art-svg-icon/===
+index.vue[CU5T]: F:将有限的旧图标名适配为Element Plus本地图标 | R:- | A:icon可选；其他属性透传ElIcon；未知图标名回退Document | S:-
+
+===/<repository>/frontend/src/components/core/cards/art-bar-chart-card/===
+index.vue[CU3S]: F:组合指标数值、增幅与迷你或完整柱状图 | R:code:frontend/src/hooks/core/useChart.ts,code:frontend/src/plugins/echarts.ts | A:value/label/percentage/chartData；height默认11rem；barWidth默认26%；date/color/isMiniChart可选 | S:首次空数据锁定空态，异步补数须重建组件
+
+===/<repository>/frontend/src/components/core/cards/art-data-list-card/===
+index.vue[CU3T]: F:在滚动区呈现带图标、状态和时间的活动列表 | R:code:frontend/src/components/core/base/art-svg-icon/index.vue | A:list/title；subtitle可选；maxCount默认5且只控制滚动区高度；showMoreButton显示更多按钮并触发more | S:-
+
+===/<repository>/frontend/src/components/core/cards/art-donut-chart-card/===
+index.vue[CU3S]: F:组合指标、增幅及当前与前期两段环形图 | R:code:frontend/src/hooks/core/useChart.ts,code:frontend/src/plugins/echarts.ts | A:value/title/percentage；data为两项数值；height默认9rem；radius默认70%至90%；当前及前期标签可选 | S:首次空数据锁定空态，异步补数须重建组件
+
+===/<repository>/frontend/src/components/core/cards/art-image-card/===
+index.vue[CU3T]: F:呈现懒加载封面、标题与阅读元数据并转发点击 | R:- | A:imageUrl/title；category/readTime/views/comments/date可选；click事件携带当前全部props | S:-
+
+===/<repository>/frontend/src/components/core/cards/art-line-chart-card/===
+index.vue[CU3S]: F:组合指标、增幅与可选渐变面积的平滑折线图 | R:code:frontend/src/hooks/core/useChart.ts,code:frontend/src/plugins/echarts.ts,code:frontend/src/utils/ui/colors.ts | A:value/label/percentage/chartData；height默认11rem；date/color/showAreaColor/isMiniChart可选 | S:首次空数据锁定空态，异步补数须重建组件
+
+===/<repository>/frontend/src/components/core/cards/art-progress-card/===
+index.vue[CU3T]: F:以动画数字和进度条展示带可选图标的完成比例 | R:code:frontend/src/components/core/text-effect/art-count-to/index.vue,code:frontend/src/components/core/base/art-svg-icon/index.vue | A:percentage/title；color默认绿色；strokeWidth默认5；icon/iconStyle可选；进度条动画500ms | S:调用方须限制比例在0至100；新目标不取消旧动画
+
+===/<repository>/frontend/src/components/core/cards/art-stats-card/===
+index.vue[CU3T]: F:呈现可配置图标、滚动数字与说明的统计卡片 | R:code:frontend/src/components/core/text-effect/art-count-to/index.vue,code:frontend/src/components/core/base/art-svg-icon/index.vue | A:count可缺省；description；decimals默认0；separator默认逗号；boxStyle/icon/iconStyle/title/textColor/showArrow可选 | S:箭头仅装饰，跳转需由父级绑定click
+
+===/<repository>/frontend/src/components/core/cards/art-timeline-list-card/===
+index.vue[CU3T]: F:保留通用时间轴卡片，按传入记录展示时间、状态颜色、内容和可选编号，不自行读取业务动态 | R:code:frontend/src/assets/styles/core/app.scss,code:frontend/src/assets/styles/core/tailwind.css | A:ArtTimelineListCard；list(time/status/content/code)与title/subtitle；maxCount默认5；Element时间轴和滚动容器 | S:maxCount只决定65px乘条数的滚动高度，不截断list
+
+===/<repository>/frontend/src/components/core/charts/art-bar-chart/===
+index.vue[CU4M]: F:保留通用竖向柱状图组件，将单组或命名多组数值转换为可堆叠ECharts系列并委托共享生命周期 | R:code:frontend/src/hooks/core/useChart.ts,code:frontend/src/types/component/chart.ts,code:frontend/src/plugins/echarts.ts | A:ArtBarChart/BarChartProps；data与xAxisData；柱宽/圆角/stack；轴线、tooltip及多组legend；深监听data/xAxisData/colors | S:全零序列判空；单组柱色直接取CSS渐变而非colors数组
+
+===/<repository>/frontend/src/components/core/charts/art-dual-bar-compare-chart/===
+index.vue[CU4S]: F:保留正负双向堆叠柱状图，用共享图表管理生成对向系列、数值标签、轴线和图例 | R:code:frontend/src/hooks/core/useChart.ts,code:frontend/src/types/component/chart.ts,code:frontend/src/plugins/echarts.ts | A:ArtDualBarCompareChart/BidirectionalBarChartProps；positiveData/negativeData与名称；xAxisData、Y范围、宽度和两向圆角；数据/分类/颜色深监听 | S:negativeData正值自动翻负；任一组为空即判空，默认Y范围为负100至100
+
+===/<repository>/frontend/src/components/core/charts/art-h-bar-chart/===
+index.vue[CU4M]: F:保留可单组、多组或堆叠的水平柱状图，把分类和数值映射到横向坐标并复用共享图表状态 | R:code:frontend/src/hooks/core/useChart.ts,code:frontend/src/types/component/chart.ts,code:frontend/src/plugins/echarts.ts | A:ArtHBarChart/BarChartProps；data、分类、柱宽与stack；轴线/tooltip/多组legend；深监听data/xAxisData/colors | S:xAxisData实际用于Y轴分类；全零判空，单组取CSS横向渐变
+
+===/<repository>/frontend/src/components/core/charts/art-k-line-chart/===
+index.vue[CU3S]: F:保留蜡烛K线组件，将带时间的开收高低值转换为ECharts序列，提供十字提示和可选缩放 | R:code:frontend/src/hooks/core/useChart.ts,code:frontend/src/types/component/chart.ts,code:frontend/src/plugins/echarts.ts | A:ArtKLineChart/KLineChartProps；数据输出顺序open/close/low/high；两色涨跌；inside及slider缩放；数据/颜色/缩放配置深监听 | S:空数组或全部OHLC为零均判空，不是业务行情数据源
+
+===/<repository>/frontend/src/components/core/charts/art-line-chart/===
+index.vue[CU4M]: F:保留单组或命名多组折线图，组合平滑线、区域渐变与分组阶梯动画，并清理动画定时器 | R:code:frontend/src/hooks/core/useChart.ts,code:frontend/src/types/component/chart.ts,code:frontend/src/plugins/echarts.ts | A:ArtLineChart/LineChartProps；data/xAxisData、线宽/符号/areaStyle；多组legend；数据与主题重绘及可见回调；animationDelay和卸载清理 | S:Y轴min固定0且max取数据最大值；全零序列作为空数据
+
+===/<repository>/frontend/src/components/core/charts/art-radar-chart/===
+index.vue[CU3S]: F:保留多维雷达图组件，将指标范围和命名数值组绘成主题自适应网格、线条及半透明区域 | R:code:frontend/src/hooks/core/useChart.ts,code:frontend/src/types/component/chart.ts,code:frontend/src/plugins/echarts.ts | A:ArtRadarChart/RadarChartProps；indicator(name/max)和data(name/value)；tooltip与colors；数据/指标/颜色深监听和全零空态 | S:showLegend与legendPosition虽是Props，当前未生成图例
+
+===/<repository>/frontend/src/components/core/charts/art-ring-chart/===
+index.vue[CU4S]: F:保留环形占比图，按图例方位调整圆心并可叠加中心文字、外部百分比标签和主题配色 | R:code:frontend/src/hooks/core/useChart.ts,code:frontend/src/types/component/chart.ts,code:frontend/src/plugins/echarts.ts | A:ArtRingChart/RingChartProps；data(name/value)、radius和圆角；centerText、showLabel；tooltip/legend位置；数据及中心文字深监听 | S:仅data/centerText独立触发数据监听；colors、radius和图例选项不单独触发重绘
+
+===/<repository>/frontend/src/components/core/charts/art-scatter-chart/===
+index.vue[CU3S]: F:保留数值双轴散点图，将二维点映射为带悬停提示和主题阴影的ECharts系列 | R:code:frontend/src/hooks/core/useChart.ts,code:frontend/src/types/component/chart.ts,code:frontend/src/plugins/echarts.ts | A:ArtScatterChart/ScatterChartProps；data.value点对与symbolSize；轴线/标签/分隔线；X/Y提示；数据/颜色/点径深监听 | S:showLegend/legendPosition未生成图例；全零点集判空
+
+===/<repository>/frontend/src/components/core/forms/art-button-more/===
+index.vue[CU4T]: F:按逐项按钮权限筛选更多菜单并转发选择结果 | R:code:frontend/src/hooks/core/useAuth.ts,code:frontend/src/components/core/widget/art-icon-button/index.vue | A:list含key/label及可选auth/disabled/icon/color；click事件携带所选项；无可见项时不显示菜单 | S:整体auth属性未参与筛选，仅逐项auth生效
+
+===/<repository>/frontend/src/components/core/forms/art-button-table/===
+index.vue[CU3T]: F:按操作类型配置紧凑图标按钮的外观并转发点击 | R:code:frontend/src/components/core/base/art-svg-icon/index.vue | A:type支持add/edit/delete/more/view；icon/iconClass覆盖类型默认值；iconColor/buttonBgColor可配；触发click | S:内置操作图标名未入本地映射，会统一回退Document
+
+===/<repository>/frontend/src/components/core/forms/art-drag-verify/===
+index.vue[CU4L]: F:通过鼠标或触摸拖到末端完成本地滑块交互 | R:code:frontend/src/components/core/base/art-svg-icon/index.vue | A:v-model:value；handlerMove/passCallback事件；textBefore/textAfter插槽；暴露reset；宽高及文案颜色可配 | S:仅客户端布尔值，不能代替服务端验证；横向触摸监听绑定document
+
+===/<repository>/frontend/src/components/core/forms/art-excel-export/===
+index.vue[CU4M]: F:在浏览器将记录映射为单表XLSX并发起下载 | R:- | A:data；columns/headers映射与formatter；maxRows默认100000；autoIndex可选；before-export/export-success/export-error/export-progress事件；暴露exportData/isExporting/hasData | S:单元格全部转字符串，同名标题会覆盖；成功事件不证明已落盘
+
+===/<repository>/frontend/src/components/core/forms/art-excel-import/===
+index.vue[CU4T]: F:在浏览器读取所选Excel首个工作表为记录数组 | R:- | A:选择器接受.xlsx/.xls且不自动上传；默认按钮内容可用插槽替换；import-success携带记录数组；import-error携带解析错误 | S:不校验文件大小或业务字段；解析成功不代表入库
+
+===/<repository>/frontend/src/components/core/forms/art-form/===
+index.vue[CU4L]: F:按配置渲染响应式表单，管理嵌套字段、默认值重置与输出清洗 | R:code:frontend/src/utils/form/responsive.ts | A:v-model/items；submit/reset事件；render及字段插槽可定制；span/gutter控制栅格；sanitizeOutput默认去空并保留0/false；暴露ref/validate/reset/getOutput | S:提交不自动校验；重置回初始化快照，克隆不保留Date等实例
+
+===/<repository>/frontend/src/components/core/forms/art-search-bar/===
+index.vue[CU6L]: F:提供物资列表与流程页的响应式筛选表单、紧凑折叠和参数清洗 | R:code:frontend/src/utils/form/responsive.ts,code:frontend/src/views/materials/list.vue,code:frontend/src/views/materials/workflow.vue | A:v-model/items；search/reset事件；labosCompact按semantic折叠；span/gutter及展开选项可配；sanitizeOutput默认去空并保留0/false；暴露ref/validate/reset/expand/getOutput | S:重置恢复初始化快照；search不调用Element校验，紧凑模式只检查原生有效性；业务日期先后约束仍由调用页校验
+
+===/<repository>/frontend/src/components/core/forms/art-wang-editor/===
+index.vue[CU4M]: F:封装WangEditor富文本编辑、工具栏与可配置图片上传模板 | R:code:frontend/src/components/core/forms/art-wang-editor/style.scss,code:frontend/src/utils/http/index.ts,code:frontend/src/store/modules/user.ts | A:必填字符串v-model；height/mode/placeholder；toolbarKeys/insertKeys/excludeKeys；uploadConfig默认3MB和10张；自定义上传须配置server及isCustomUpload；暴露getEditor/setHtml/getHtml/clear/focus | S:默认上传仍为Art模板接口，未对接LabOS；上传参数仅创建时读取
+style.scss[FU3M]: F:统一WangEditor工具栏、正文、表格和图片控件的外观 | R:code:frontend/src/components/core/forms/art-wang-editor/index.vue | A:覆盖.editor-wrapper及.w-e-*选择器；消费Art灰阶、边框和圆角变量 | S:经编辑器组件全局引入，全屏容器层级固定100
+
+===/<repository>/frontend/src/components/core/layouts/art-breadcrumb/===
+index.vue[CU3S]: F:保留上游面包屑组件，从当前路由匹配链生成译名导航，折叠一级页及iframe容器，祖先点击转首个可见非重定向子路由 | R:code:frontend/src/utils/router.ts | A:ArtBreadcrumb；BreadcrumbItem路径与meta类型；无props或外发事件 | S:当前原生页壳未挂载；首页不显示，当前项与/outside不可点击
+
+===/<repository>/frontend/src/components/core/layouts/art-fast-enter/===
+index.vue[CU3S]: F:保留上游悬停快速入口面板，分列展示已启用应用和链接，选择后按路由名或http链接跳转并关闭浮层 | R:code:frontend/src/hooks/core/useFastEnter.ts | A:ArtFastEnter；默认槽为触发区；使用application与quickLink的routeName/link | S:当前原生页壳未挂载，实际快速入口配置为空
+
+===/<repository>/frontend/src/components/core/layouts/art-fireworks-effect/===
+index.vue[CU2L]: F:保留上游全屏Canvas礼花组件，预建600粒子池并按每次200粒子渲染重力旋转淡出，预载三张图并在卸载时停止动画和解绑总线 | R:code:frontend/src/utils/sys/mittBus.ts,code:frontend/src/hooks/core/useCeremony.ts | A:ArtFireworksEffect；triggerFireworks事件接收可选图片URL；Ctrl/Cmd+Shift+P；窗口resize | S:当前原生页壳未挂载；未知图片URL回退形状粒子，不会临时加载外图
+
+===/<repository>/frontend/src/components/core/layouts/art-global-component/===
+index.vue[AU3T]: F:保留上游全局组件宿主，将配置中enabled不为false的组件按key动态挂载 | R:code:frontend/src/config/modules/component.ts | A:ArtGlobalComponent；无props、插槽或外发事件 | S:当前配置数组为空且原生页壳未挂载，不能据此认定全局特效或搜索已启用
+
+===/<repository>/frontend/src/components/core/layouts/art-global-search/===
+index.vue[CU3L]: F:保留上游菜单搜索弹窗，按译名匹配可见叶节点，支持键盘高亮跳转和最多10条去重历史；当前原生页壳未挂载 | R:code:frontend/src/store/modules/menu.ts,code:frontend/src/store/modules/user.ts,code:frontend/src/utils/navigation/jump.ts | A:ArtGlobalSearch；openSearchDialog总线事件；Ctrl/Cmd+K；方向键/Enter/Escape；userStore搜索历史 | S:历史不落盘；卸载未解绑总线监听，重复挂载可能累积回调
+
+===/<repository>/frontend/src/components/core/layouts/art-menus/art-horizontal-menu/===
+index.vue[CU3S]: F:保留上游横向菜单容器，递归剔除隐藏菜单并按暗色设置配色，由子组件生成下拉层级；当前原生页壳未挂载 | R:code:frontend/src/components/core/layouts/art-menus/art-horizontal-menu/widget/HorizontalSubmenu.vue | A:ArtHorizontalMenu；list为AppRouteRecord数组；route.meta.activePath优先于route.path激活 | S:有子项且全部隐藏时会删除父项，与子组件保留父页面的兜底逻辑不同
+
+===/<repository>/frontend/src/components/core/layouts/art-menus/art-horizontal-menu/widget/===
+HorizontalSubmenu.vue[CU3S]: F:递归呈现上游横向子菜单与可导航叶节点，显示图标译名和徽标，点击先逐级关闭菜单再统一导航 | R:code:frontend/src/utils/navigation/jump.ts,code:frontend/src/utils/router.ts | A:item必传AppRouteRecord；theme/isMobile/level；close事件 | S:父节点自身有页面时，即使可见子项为空也按叶子入口保留
+
+===/<repository>/frontend/src/components/core/layouts/art-menus/art-mixed-menu/===
+index.vue[CU3M]: F:保留上游混合导航顶栏，递归计算激活分组，提供横向按钮与滚轮滚动并跳转首个可用子项；当前原生页壳未挂载 | R:code:frontend/src/utils/navigation/jump.ts,code:frontend/src/utils/router.ts | A:ArtMixedMenu；list为AppRouteRecord数组；activePath优先；200px按钮步长；滚轮阻止默认及冒泡 | S:仅挂载时初始化溢出状态，未订阅列表或容器尺寸变更
+
+===/<repository>/frontend/src/components/core/layouts/art-menus/art-sidebar-menu/===
+index.vue[CU4M]: F:保留Art侧边菜单模板，组合单列、顶栏联动和双列导航，处理选中路径、展开状态及移动端遮罩 | R:code:frontend/src/components/core/layouts/art-menus/art-sidebar-menu/widget/SidebarSubmenu.vue | A:ArtSidebarMenu；menu与setting状态；activePath及iframe路径匹配；左侧/顶左/双列模式；768与1200断点；徽章、Logo和首页跳转 | S:原生业务壳另用ElMenu，未挂载本组件
+style.scss[CU3M]: F:定义保留Art侧边栏的容器、双列轨道、页头、滚动区、折叠控件和移动端遮罩布局 | R:code:frontend/src/components/core/layouts/art-menus/art-sidebar-menu/index.vue | A:layout-sidebar作用域；flex高度与溢出；双列图文导航；767以下零宽侧栏；640以下dvh与边框；暗色滚动条 | S:由侧栏组件以scoped样式导入，不配置原生业务壳
+theme.scss[CU4M]: F:定义保留Art菜单的design、dark、light主题，以及选中、悬停、折叠弹出层和文字省略样式 | R:code:frontend/src/components/core/layouts/art-menus/art-sidebar-menu/index.vue | A:默认42px菜单项、20px图标与14px文字；三套菜单主题；ElMenu子项和弹出层；展开与收起态 | S:导入不带scoped，弹出菜单选择器影响全局ElMenu
+
+===/<repository>/frontend/src/components/core/layouts/art-menus/art-sidebar-menu/widget/===
+SidebarSubmenu.vue[CU4S]: F:递归生成保留Art侧栏菜单项，过滤隐藏项和空目录，渲染图标、徽章并统一触发菜单跳转 | R:code:frontend/src/utils/navigation/jump.ts | A:list/title/theme/isMobile/level；close事件；meta.isHide过滤；path与层级组合key；外链无ElMenu索引；点击先close再跳转 | S:父项有component、link或iframe时，子项全隐藏仍保留
+
+===/<repository>/frontend/src/components/core/layouts/art-page-content/===
+index.vue[CU4S]: F:保留Art路由内容包装器，组合页面过渡、缓存、全屏布局与刷新重挂载，并计算内容最小高度 | R:code:frontend/src/hooks/core/useLayoutHeight.ts,code:frontend/src/store/modules/worktab.ts | A:ArtPageContent；RouterView以route.path为key；KeepAlive上限10与工作页签排除；setting控制过渡；matched全屏meta；50ms遮罩和刷新切换 | S:原生业务壳直接用RouterView，未挂载此包装器
+
+===/<repository>/frontend/src/components/core/layouts/art-screen-lock/===
+index.vue[CU4L]: F:保留Art本地屏幕锁模板，提供密码设置、AES比对解锁、时钟、退出登录和锁定期间的浏览器交互限制 | R:code:frontend/src/store/modules/user.ts,code:frontend/src/utils/sys/mittBus.ts | A:ArtScreenLock；openLockScreen事件与快捷键；VITE_LOCK_ENCRYPT_KEY环境配置名；lockPassword/isLock用户状态；桌面窗口差值检测；卸载清理DOM监听和计时器 | S:原生业务壳未挂载；锁密码仅内存保存，不替代后端鉴权
+
+===/<repository>/frontend/src/components/core/layouts/art-settings-panel/composables/===
+useSettingsConfig.ts[CU4M]: F:组织保留设置面板的主题、布局、样式和基础设置选项 | R:code:frontend/src/config/index.ts,code:frontend/src/config/modules/headerBar.ts | A:返回各类options/configOptions/basicSettingsConfig；文本随i18n计算；基础项按headerBarConfig的enabled过滤；菜单宽度选项180至320 | S:基础项key和handler须同步BasicSettings状态映射与basicHandlers
+useSettingsHandlers.ts[CU4S]: F:将设置控件操作转换为持久化设置状态及根节点样式变更 | R:code:frontend/src/store/modules/setting.ts,code:frontend/src/store/index.ts | A:暴露DOM操作和切换/赋值工厂；basicHandlers更新基础设置；盒子模式延后50ms切换；主题色与容器宽度更新后触发reload；状态经store版本化持久化至localStorage | S:切换处理器忽略传入值，重复事件会翻转；reload仅切换refresh状态
+useSettingsPanel.ts[CU4M]: F:协调保留设置面板的主题初始化、响应式菜单和抽屉生命周期 | R:code:frontend/src/hooks/core/useTheme.ts,code:frontend/src/components/core/layouts/art-settings-panel/composables/useSettingsState.ts | A:返回showDrawer及主题/布局/抽屉/初始化组合器；openSetting事件打开抽屉；小于1000px临时左菜单并收起；桌面菜单暂存sys-responsive-menu-type；初始化主题/色弱/盒子/节庆；清理断点和系统主题监听 | S:卸载未注销openSetting订阅，重复挂载前需补清理
+useSettingsState.ts[CU4T]: F:初始化色弱样式并执行菜单布局的联动状态调整 | R:code:frontend/src/store/modules/setting.ts,code:frontend/src/enums/appEnum.ts | A:initColorWeak按已存状态延后100ms添加html类；switchMenuLayouts接收MenuTypeEnum；左侧或混合布局会展开菜单 | S:双栏强制DESIGN主题并展开，切走不恢复先前菜单主题
+
+===/<repository>/frontend/src/components/core/layouts/art-settings-panel/===
+index.vue[CU4T]: F:组装Art设置抽屉中的主题、菜单、颜色、容器及基础设置区 | R:code:frontend/src/components/core/layouts/art-settings-panel/composables/useSettingsPanel.ts | A:open属性变化控制抽屉；挂载初始化设置；卸载调用组合器清理；关闭按钮修改内部可见状态 | S:当前原生壳未挂载此模板；open初值不会立即同步
+style.scss[FU3T]: F:定义设置抽屉的半透明背景、三列预览及明暗样式 | R:code:frontend/src/assets/styles/core/mixin.scss,code:frontend/src/components/core/layouts/art-settings-panel/widget/SettingDrawer.vue | A:作用于.setting-modal与.el-drawer；.is-active标记选择；消费主题边框变量；使用backdropBlur混合器 | S:非scoped全局引入，mobile-hide在不超过800px时全局隐藏
+
+===/<repository>/frontend/src/components/core/layouts/art-settings-panel/widget/===
+BasicSettings.vue[CU4T]: F:为保留的上游设置面板按配置渲染基础偏好项，将store中的开关、菜单宽度、标签样式、过渡和圆角映射到通用控件并分派处理器 | R:code:frontend/src/components/core/layouts/art-settings-panel/composables/useSettingsConfig.ts,code:frontend/src/store/modules/setting.ts | A:无props或外发事件；config.key读取设置值；config.handler分派basicHandlers | S:开关处理器忽略控件新值而翻转store；未知处理器仅告警
+BoxStyleSettings.vue[CU3T]: F:为保留的上游设置面板展示边框与阴影两种盒子样式，按boxBorderMode高亮并委托处理器切换 | R:code:frontend/src/components/core/layouts/art-settings-panel/composables/useSettingsHandlers.ts | A:无props或外发事件；setBoxMode接收border-mode/shadow-mode | S:处理器延迟50ms写data-box-mode并翻转布尔值，非同步幂等赋值
+ColorSettings.vue[CU3T]: F:为保留的上游设置面板展示系统预设主色圆点，按当前主题色打勾，点击更新Element Plus色变量并触发内容刷新标记 | R:code:frontend/src/components/core/layouts/art-settings-panel/composables/useSettingsHandlers.ts | A:无props或外发事件；configOptions.mainColors色板；systemThemeColor选中值 | S:reload仅翻转refresh状态，不会重载浏览器或修改源码默认值
+ContainerSettings.vue[CU3T]: F:为保留的上游设置面板展示全宽与固定宽度选项，通过图标边框标记当前容器宽度，点击写入偏好并触发刷新标记 | R:code:frontend/src/components/core/layouts/art-settings-panel/composables/useSettingsHandlers.ts | A:无props或外发事件；containerWidthOptions；containerWidth为100%或1200px | S:仅设置偏好；当前原生页壳未挂载该面板，不能据此认定固定宽度布局已启用
+MenuLayoutSettings.vue[CU3T]: F:为保留的上游设置面板以预览图展示菜单布局列表，按menuType高亮并通过状态逻辑切换左侧、顶部、混合或双栏布局 | R:code:frontend/src/components/core/layouts/art-settings-panel/composables/useSettingsState.ts | A:无props或外发事件；configOptions.menuLayoutList；switchMenuLayouts(MenuTypeEnum) | S:仅视口宽度大于1000显示；切双菜单会强制设计主题并展开菜单
+MenuStyleSettings.vue[CU3T]: F:为保留的上游设置面板展示菜单风格缩略图，按menuThemeType高亮，满足布局和明暗条件时更新菜单主题 | R:code:frontend/src/store/modules/setting.ts,code:frontend/src/config/index.ts | A:无props或外发事件；AppConfig.themeList；switchMenuStyles(MenuThemeEnum) | S:顶部、双栏或暗色下均拒绝切换，禁用不只是光标样式
+SectionTitle.vue[CU2T]: F:为上游设置分组渲染居中段落标题，左右伪元素画固定50px分隔线，并合并调用方内联样式 | R:code:frontend/src/components/core/layouts/art-settings-panel/widget/BasicSettings.vue | A:title必传字符串；style可选Record；无外发事件 | S:-
+SettingActions.vue[AU5M]: F:提供上游设置面板的复制与重置操作，将当前偏好序列化为带枚举名的默认配置代码，或调用store和主题方法恢复默认后刷新浏览器 | R:code:frontend/src/config/setting.ts,code:frontend/src/store/modules/setting.ts,code:frontend/src/hooks/core/useTheme.ts | A:SettingActions；无props或外发事件；剪贴板导出SETTING_DEFAULT_CONFIG；成功失败消息；重置后location.reload | S:面板未接入原生壳；复制不改默认文件且festivalDate固定空；重置遗漏showSettingGuide/refresh，不触碰业务数据
+SettingDrawer.vue[CU3T]: F:封装保留设置面板的300px右侧抽屉，以受控计算值同步可见性，隐藏默认头部并转发打开关闭生命周期 | R:code:frontend/src/components/core/layouts/art-settings-panel/index.vue | A:modelValue必传布尔；update:modelValue/open/close事件；默认槽 | S:关闭不销毁内容；before-close发出false等待父级回写，并非内部独立状态
+SettingHeader.vue[CU2T]: F:为保留的上游设置抽屉渲染右对齐关闭图标，点击将关闭意图交给父面板 | R:code:frontend/src/components/core/layouts/art-settings-panel/index.vue | A:close无参数事件；无props或插槽 | S:关闭控件为div，不具备原生按钮键盘语义
+SettingItem.vue[CU4S]: F:按设置项配置渲染标签及开关、数值输入或选择器，规范化普通数组和ComputedRef选项并把变化交给父级处理 | R:code:frontend/src/components/core/layouts/art-settings-panel/widget/BasicSettings.vue | A:config与modelValue必传；change(value)；config提供类型、数值边界、样式和选项 | S:只发change不发update:modelValue，父级负责回写；mobileHide在宽度不超过768时隐藏
+ThemeSettings.vue[CU3T]: F:为保留的上游设置面板展示亮色、暗色及自动主题预览，按所选模式高亮，点击委托主题钩子更新DOM和store | R:code:frontend/src/hooks/core/useTheme.ts | A:无props或外发事件；configOptions.themeList；switchThemeStyles(SystemThemeEnum) | S:高亮依据systemThemeMode，不能用AUTO解析后的实际明暗类型替代
+
+===/<repository>/frontend/src/components/core/layouts/art-work-tab/===
+index.vue[CU4L]: F:保留Art工作页签栏，展示已打开路由并提供切换、固定、批量关闭、右键刷新和横向滚动 | R:code:frontend/src/store/modules/worktab.ts,code:frontend/src/components/core/others/art-menu-right/index.vue | A:ArtWorkTab；setting显隐与卡片/Google风格；path选中、query跳转；固定项和关闭范围菜单；滚轮/触摸与自动定位；卸载移除滚动监听 | S:原生业务壳未挂载；同名路由复用及固定保护由store实现
+
+===/<repository>/frontend/src/components/core/media/art-cutter-img/===
+index.vue[CU3M]: F:保留vue-img-cutter包装器，提供图片预加载、裁剪实时预览、结果回传和本地下载，不承担服务端上传 | R:code:frontend/package.json | A:ArtCutterImg；imgUrl与update:imgUrl(dataURL)；尺寸/缩放/格式/水印Props；error和加载事件；预览及清除；默认700x458容器与470x270裁剪 | S:清除仅重置预览，不回写imgUrl；下载固定命名image.png
+
+===/<repository>/frontend/src/components/core/media/art-video-player/===
+index.vue[CU3S]: F:保留xgplayer视频组件，挂载时按源地址、封面和播放配置创建中文流式播放器，卸载时销毁实例 | R:code:frontend/package.json | A:ArtVideoPlayer；playerId/videoUrl/posterUrl；自动播放、音量、倍速、循环和静音；截图开关固定开启；commonStyle覆盖默认样式；播放/暂停/错误日志 | S:只在挂载时读取Props，源地址变化不会更新播放器
+
+===/<repository>/frontend/src/components/core/others/art-menu-right/===
+index.vue[CU4L]: F:提供保留Art页签使用的右键菜单工具，处理定位、单层子菜单、禁用项、选中回传和全局关闭监听 | R:code:frontend/src/components/core/layouts/art-work-tab/index.vue | A:MenuItemType与menuItems；show/hide/visible暴露；select/show/hide事件；宽度/间距/高度/动画Props；点击外部、右键或Esc关闭；50ms延迟注册与卸载清理 | S:仅主菜单做视口边界校正，子菜单固定向右展开
+
+===/<repository>/frontend/src/components/core/others/art-watermark/===
+index.vue[CU3T]: F:保留全屏Element水印包装器，按配置展示系统名称或自定义文字，并允许调整字体、角度、间距和层级 | R:code:frontend/src/store/modules/setting.ts,code:frontend/src/config/index.ts | A:ArtWatermark；content默认系统名；固定视口且不拦截指针；fontSize/fontColor/rotate；gap/offset；zIndex默认3100 | S:visible Prop不控制显隐，实际取setting.watermarkVisible
+
+===/<repository>/frontend/src/components/core/tables/art-table-header/===
+index.vue[CU4M]: F:保留Art表格工具栏，组合搜索、刷新、密度、页面全屏、列拖排显隐和全局表格外观设置 | R:code:frontend/src/store/modules/table.ts | A:ArtTableHeader及left/right插槽；columns双向模型；refresh/search/update:showSearchBar事件；visible优先且同步checked；固定列禁止拖动；Esc及卸载恢复页面滚动 | S:搜索仅由showSearchBar判显，不受layout中的search控制
+
+===/<repository>/frontend/src/components/core/tables/art-table/===
+index.vue[CU6M]: F:供物资、台账、管理等原生页面复用的Element表格包装器，统一配置列、插槽、空态、分页、滚动和响应式单元标签 | R:code:frontend/src/hooks/core/useTableHeight.ts,code:frontend/src/store/modules/table.ts,code:frontend/src/types/component/index.ts | A:ArtTable及ElTable属性透传；globalIndex/expand及命名表头和行插槽；分页状态与两个pagination事件；Props优先于全局外观；暴露elTableRef/scrollToTop；高度观察与data-label补齐 | S:负索引预渲染不渲染表单插槽；未显式传selectOnIndeterminate保留原生默认；分页仅当前页大于1或总数超页容量时显示；默认开启工具栏高度预留，未找到工具栏也扣44加12px
+style.scss[CU3T]: F:提供ArtTable的容器高度、加载遮罩、空态滚动区和分页视觉样式 | R:code:frontend/src/components/core/tables/art-table/index.vue | A:art-table作用域；表格顶部10px间距；分页左/中/右对齐；页码边框与选中色；640以下分页换行 | S:-
+
+===/<repository>/frontend/src/components/core/text-effect/art-count-to/===
+index.vue[CU3M]: F:保留基于VueUse过渡的数字动画工具，支持目标更新、暂停重启、重置和带前后缀的格式化数值显示 | R:- | A:target与自动启动/禁用；duration限制100至60000ms；小数位0至10与分隔符；start/pause/reset/stop/setTarget；started/finished/paused/reset事件；公开运行状态、当前值和进度 | S:无小数位时用Math.floor，负值向负无穷取整
+
+===/<repository>/frontend/src/components/core/text-effect/art-festival-text-scroll/===
+index.vue[CU3T]: F:在保留布局中展示可关闭的当前节日滚动文案 | R:code:frontend/src/hooks/core/useCeremony.ts,code:frontend/src/components/core/text-effect/art-text-scroll/index.vue | A:显隐取settingStore.showFestivalText；文案取currentFestivalData.scrollText；关闭将显隐状态设为false；展开外壳高度48px | S:-
+
+===/<repository>/frontend/src/components/core/text-effect/art-text-scroll/===
+index.vue[CU4M]: F:按帧移动文本并在溢出时克隆内容形成循环滚动 | R:code:frontend/src/store/modules/setting.ts,code:frontend/src/components/core/base/art-svg-icon/index.vue | A:text或默认插槽；四向direction；speed默认80像素每秒；width/height/type控制外观；pauseOnHover与alwaysScroll控制暂停；可选关闭按钮触发close | S:text未经净化直接v-html注入，须可信；仅插槽变化不会触发重新测量
+
+===/<repository>/frontend/src/components/core/theme/theme-svg/===
+index.vue[CU4S]: F:拉取特定配色的SVG并把填充与描边映射为主题CSS变量 | R:- | A:src可选；size默认500且支持字符串；按固定色值替换fill/stroke；拉取失败清空内容 | S:src须可信，SVG未经净化即v-html注入；themeColor属性不参与映射
+
+===/<repository>/frontend/src/components/core/views/exception/===
+ArtException.vue[CU5T]: F:为403、404和500路由提供异常插画、描述与返回入口 | R:code:frontend/src/components/core/theme/theme-svg/index.vue,code:frontend/src/hooks/core/useCommon.ts,code:frontend/src/store/modules/user.ts | A:data含title/desc/btnText/imgUrl；已登录跳homePath或根路径；未登录跳Login并携带首页redirect | S:data.title未渲染；登录判断仅取客户端状态，不能代替服务端鉴权
+
+===/<repository>/frontend/src/components/core/views/login/===
+AuthTopBar.vue[CU4S]: F:提供保留授权页模板的配色、语言与明暗主题控制栏 | R:code:frontend/src/hooks/core/useHeaderBar.ts,code:frontend/src/utils/ui/animation.ts,code:frontend/src/store/modules/setting.ts | A:无props；品牌与配色来自AppConfig；语言同时写i18n与userStore；明暗触发themeAnimation；语言和主题按钮依useHeaderBar显隐；小屏隐藏调色板 | S:当前原生登录未挂载此模板；reload只翻转状态而非浏览器刷新
+LoginLeftView.vue[CU3L]: F:提供保留授权页的品牌插画、文案与动态装饰背景 | R:code:frontend/src/components/core/theme/theme-svg/index.vue,code:frontend/src/config/index.ts,code:frontend/src/utils/ui/animation.ts | A:品牌名来自AppConfig；本地登录SVG随主题映射；装饰元素可触发主题切换；不超过1180px时隐藏图文与装饰 | S:hideContent未参与渲染；当前原生登录不使用此组件
+
+===/<repository>/frontend/src/components/core/views/result/===
+ArtResultPage.vue[CU3T]: F:呈现成功或失败的结果标题、说明与自定义后续操作区 | R:code:frontend/src/components/core/base/art-svg-icon/index.vue | A:type为success或fail；title/message/iconCode配置内容；content插槽放结果详情；buttons插槽放操作；不定义业务事件 | S:-
+
+===/<repository>/frontend/src/components/core/widget/art-icon-button/===
+index.vue[CU3T]: F:为本地图标提供可选圆形背景的紧凑交互外壳 | R:code:frontend/src/components/core/base/art-svg-icon/index.vue | A:icon指定图标；circle切换圆形；默认插槽追加内容；外部属性及事件沿单根节点透传 | S:根节点为div，不具备按钮的键盘操作与disabled语义
+
+===/<repository>/frontend/src/components/labos/===
+MaterialLabels.vue[AB7L]: F:提供原生物资标签编辑器，配置纸张方向偏移和元素布局，支持缩放拖拽微调、浏览器模板保存及JSON迁入迁出，实渲染检查文字溢出后生成范围试打或批量打印窗口 | R:code:frontend/src/utils/material-labels.ts,code:frontend/src/composables/useUnsavedChanges.ts,code:frontend/src/views/materials/tools.vue | A:rows实物列表；暴露confirmClose()；JSON导入上限128KiB；纸张15至200mm与0/90度；0.1mm微调；试打起始张及范围打印/PDF | S:保存仅写当前浏览器，导入/恢复/导出不覆盖基线；旧模板读入宽松，保存打印严格含偏移及二维码最小12mm；全选集合先校验再截范围，打开打印窗不代表实体打印完成
+MaterialScanner.vue[IH6M]: F:提供原生扫码弹窗，组合实时后摄、拍照、选图及手工输入，本地Canvas解码并呈现多码选择，以任务代数隔离迟到结果并管理摄像头生命周期 | R:code:frontend/src/utils/material-scanner.ts,code:frontend/src/views/materials/tools.vue,code:frontend/src/views/materials/workbench.vue | A:modelValue布尔；update:modelValue事件；scanned为trim后文本；图片上限20MiB及最长边2000像素；相机300ms轮询且宽度上限1280 | S:实时相机须可信HTTPS或回环；切后台/关闭/卸载会停轨并使旧任务失效；多码须选一个，组件不解析业务身份或提交单据
+SessionRecovery.vue[EI8S]: F:在已登录用户会话失效时显示不可直接关闭的原地复验弹窗，重新认证或检查服务端会话，恢复用户权限并保留当前页面输入 | R:code:frontend/src/api/auth.ts,code:frontend/src/api/labos-client.ts,code:frontend/src/store/modules/user.ts,code:frontend/src/main.ts,code:frontend/src/App.vue | A:由user.isLogin与sessionError控制；POST登录与登出；GET会话核对；无props或外发事件 | S:登录写入结果未知时禁止重登，仅允许查会话；必须恢复同一userId，异号先服务端登出且保留输入；成功不重挂业务页面，也不自动重发先前业务请求
+
+===/<repository>/frontend/src/composables/===
+useUnsavedChanges.ts[CR8T]: F:用模块级守卫集合汇聚原生页面的未保存、保存中和结果未知状态，为路由及关闭检查提供统一离开判定，并在组件卸载时移除登记 | R:code:frontend/src/router/index.ts,code:frontend/src/views/index/index.vue,code:frontend/src/views/records/index.vue,code:frontend/src/components/labos/MaterialLabels.vue | A:hasUnsavedChanges()；confirmLeave()；useUnsavedChanges(guard)返回canLeave；releaseAfterConfirmedLogout()；guard接受dirty/busy/uncertain值或ref/getter及onBlocked | S:busy或uncertain直接禁行，不能用放弃确认绕过；仅dirty会询问；releaseAfterConfirmedLogout只清集合不验证服务端，须由登出成功路径调用；beforeunload监听由router负责，钩子自身不注册
+
+===/<repository>/frontend/src/config/assets/===
+images.ts[FU3T]: F:集中导出十张主题、菜单布局与菜单风格预览图资源 | R:code:frontend/src/config/index.ts | A:configImages.themeStyles含亮暗及系统主题；menuLayouts含四种布局；menuStyles含设计、暗色和亮色风格；资源经Vite静态导入 | S:-
+
+===/<repository>/frontend/src/config/===
+index.ts[FC6S]: F:汇集LabOS品牌及Art主题、菜单、配色和可选头栏配置 | R:code:frontend/src/config/assets/images.ts,code:frontend/src/config/modules/fastEnter.ts,code:frontend/src/config/modules/headerBar.ts | A:默认导出SystemConfig；systemInfo.name为LabOS；主题与菜单风格/布局选项；systemMainColor预设色板；fastEnter快速入口配置；headerBar功能开关 | S:Object.freeze仅冻结顶层；菜单选项不决定当前业务导航，原生导航来自服务端配置
+setting.ts[FC6S]: F:提供设置store的启动默认值和普通配置对象的默认值恢复工具 | R:code:frontend/src/config/index.ts,code:frontend/src/store/modules/setting.ts,code:frontend/src/store/index.ts,code:frontend/src/components/core/layouts/art-settings-panel/widget/SettingActions.vue | A:SETTING_DEFAULT_CONFIG涵盖主题/菜单/界面/节庆；默认左菜单宽224；标签页/水印/节庆默认关闭；getSettingDefaults浅复制；resetToDefaults仅覆盖目标已存在的默认键 | S:版本化localStorage设置会覆盖启动默认；改字段须同步store与复制重置清单；resetToDefaults不调用store动作，不能同步DOM副作用
+
+===/<repository>/frontend/src/config/modules/===
+component.ts[FE3T]: F:定义可选全局组件注册表及按启用状态和键查询的接口 | R:code:frontend/src/components/core/layouts/art-global-component/index.vue | A:GlobalComponentConfig含name/key/component/enabled；globalComponentsConfig当前为空；getEnabledGlobalComponents排除enabled=false；getGlobalComponentByKey返回首个同键配置 | S:按key查询不排除禁用项；该配置本身不会向应用注册组件
+fastEnter.ts[FU3T]: F:声明保留快速入口模板的应用、链接及显示宽度配置 | R:code:frontend/src/hooks/core/useFastEnter.ts,code:frontend/src/config/modules/headerBar.ts | A:默认导出FastEnterConfig；minWidth为1200；applications与quickLinks当前均为空；仅顶层冻结 | S:新增数据仍需头栏与store开关；当前原生壳未接快速入口
+festival.ts[FU3T]: F:提供节庆日期、烟花和滚动祝福的配置入口 | R:code:frontend/src/hooks/core/useCeremony.ts | A:导出festivalConfigList数组；类型为FestivalConfig[]；当前无节庆条目 | S:消费端不检查isActive，停用条目不能只改此字段
+headerBar.ts[FU4T]: F:集中声明保留Art头栏各功能的启用开关与说明 | R:code:frontend/src/hooks/core/useHeaderBar.ts | A:命名及默认导出headerBarConfig；覆盖菜单/刷新/面包屑/搜索/全屏/语言/设置/主题等项；默认关闭fastEnter、notification和chat | S:部分控件还受store开关限制；当前原生壳不读取此配置
+
+===/<repository>/frontend/src/directives/business/===
+highlight.ts[CU4M]: F:为后代代码块添加语法高亮、行号与剪贴板复制控件 | R:- | A:setupHighlightDirective注册v-highlight；挂载及更新扫描pre code；超过10块时逐帧分批；监听新增子节点；复制剔除行号；卸载断开MutationObserver | S:已处理块不会重新高亮，更新内容需重建整个代码块容器
+ripple.ts[CU4S]: F:从鼠标按下位置生成扩散后移除的按钮水波纹 | R:code:frontend/src/main.ts | A:导出vRipple与setupRippleDirective；注册v-ripple；可传color；按Element按钮类型选默认颜色；动画时长随尺寸增长；仅监听mousedown | S:强制覆盖内联position与overflow；无更新处理或卸载样式恢复
+
+===/<repository>/frontend/src/directives/core/===
+auth.ts[CI4T]: F:按当前路由的操作标识移除未获显示权限的元素 | R:code:frontend/src/router/index.ts | A:setupAuthDirective注册v-auth；绑定单个字符串；挂载及更新检查meta.authList[].authMark；无匹配则移除DOM | S:不是后端鉴权；移除后权限恢复不会重插；当前main未注册
+roles.ts[CI4T]: F:按用户角色的任一匹配结果移除无权显示的元素 | R:code:frontend/src/store/modules/user.ts | A:setupRolesDirective注册v-roles；绑定字符串或字符串数组；挂载及更新读getUserInfo.roles；无角色或无匹配则移除DOM | S:不是后端鉴权；移除后权限恢复不会重插；当前main未注册
+
+===/<repository>/frontend/src/directives/===
+index.ts[AU4T]: F:提供权限、角色、高亮和水波纹指令的批量注册入口 | R:code:frontend/src/directives/core/auth.ts,code:frontend/src/directives/core/roles.ts | A:setupGlobDirectives接收Vue应用；依次注册auth/roles/highlight/ripple；重导出四类指令类型 | S:当前main未调用此聚合函数，只单独注册ripple
+
+===/<repository>/frontend/src/enums/===
+appEnum.ts[FU5T]: F:定义Art布局、主题、语言、菜单宽度与容器宽度的共享枚举值 | R:code:frontend/src/config/setting.ts,code:frontend/src/store/modules/setting.ts | A:菜单left/top/top-left/dual-menu；主题dark/light/auto；菜单dark/light/design；语言zh/en；收起68px；容器100%或1200px | S:-
+formEnum.ts[FU4T]: F:声明新增编辑页面模式与Element表格尺寸枚举 | R:code:frontend/src/store/modules/table.ts | A:PageModeEnum为Add=0与Edit=1；TableSizeEnum为default/small/large | S:-
+
+===/<repository>/frontend/src/hooks/core/===
+useAppMode.ts[CI5T]: F:读取构建期访问模式并提供前后端模式判断 | R:code:frontend/vite.config.ts | A:useAppMode返回isFrontendMode/isBackendMode/currentMode计算值；分别精确匹配frontend与backend | S:未知值使两个判断都为false；当前Vite强制frontend，不能运行时改环境切换
+useAuth.ts[CI4T]: F:为保留按钮模板提供基于访问模式的操作权限查询 | R:code:frontend/src/hooks/core/useAppMode.ts,code:frontend/src/store/modules/user.ts | A:useAuth返回hasAuth字符串查询；frontend查用户buttons；其他模式查路由meta.authList的authMark | S:只作UI判断；权限数组在调用时取快照，替换用户或路由后不刷新
+useCeremony.ts[CU4S]: F:按当前日期匹配节庆并编排烟花事件与延后祝福文案 | R:code:frontend/src/config/modules/festival.ts,code:frontend/src/store/modules/setting.ts,code:frontend/src/utils/sys/mittBus.ts | A:返回openFestival/cleanup及节庆状态；区间含首尾日期；默认每秒播放3次；发triggerFireworks；结束2秒后显示文案并记日期；当前节庆表为空 | S:忽略isActive且日期不随午夜更新；cleanup不撤销待执行延时
+useChart.ts[CU4L]: F:为保留Art图表组件统一管理ECharts实例、可见后初始化、主题样式、空态、尺寸调整及卸载清理 | R:code:frontend/src/plugins/echarts.ts,code:frontend/src/types/component/chart.ts,code:frontend/src/store/modules/setting.ts | A:useChart/useChartComponent/useChartOps；chartRef与初始化/更新/销毁/实例接口；轴线/网格/提示/图例/动画样式；窗口防抖和菜单延迟resize；自定义数据深监听；chartVisible与可见回调 | S:不可见初始化靠chartVisible回调应用配置，基础hook不自动setOption
+useCommon.ts[CU6T]: F:读取菜单首页并提供主容器滚动操作和页面刷新信号 | R:code:frontend/src/store/modules/menu.ts,code:frontend/src/store/modules/setting.ts | A:返回响应式homePath；refresh切换设置store标记；scrollToTop立即归顶；smoothScrollToTop平滑归顶；scrollTo接收像素位置及平滑选项 | S:refresh不会执行浏览器重载，原生壳未监听此标记；滚动仅查app-main，容器不存在时静默跳过
+useFastEnter.ts[CU3T]: F:从静态快速入口配置筛选启用应用和链接并排序 | R:code:frontend/src/config/index.ts,code:frontend/src/config/modules/fastEnter.ts | A:返回fastEnterConfig及enabledApplications/enabledQuickLinks；enabled不等于false即保留；按order升序且缺省为0；minWidth缺省或为0时回退1200 | S:-
+useHeaderBar.ts[CU4M]: F:结合静态头栏开关和部分用户偏好计算模板控件显隐 | R:code:frontend/src/config/modules/headerBar.ts,code:frontend/src/store/modules/setting.ts | A:返回headerBarConfig计算值；提供各shouldShow状态；isFeatureEnabled与getFeatureConfig及别名查询配置；列出启用/禁用项；fastEnterMinWidth读取头栏项的minWidth或1200 | S:启用列表只看静态开关，不等于实际显隐；当前原生壳未使用此hook
+useLayoutHeight.ts[CU4S]: F:测量两处头部高度并计算剩余页面高度及CSS变量 | R:code:frontend/src/components/core/layouts/art-page-content/index.vue | A:useLayoutHeight用元素ref；useAutoLayoutHeight按ID找元素；默认扣除额外15px；可关闭写入或自定变量名；返回calc最小高度与头部ref/高度；默认变量为--art-full-height | S:自动查找只在挂载后一帧执行；变量写根节点且卸载不恢复
+useTable.ts[CU4L]: F:保留Art通用表格取数组合器，封装API适配、搜索分页、可选内存缓存、刷新策略与动态列，当前业务页未直接调用 | R:code:frontend/src/utils/table/tableCache.ts,code:frontend/src/utils/table/tableUtils.ts | A:useTable与UseTableConfig；默认挂载取数、缓存默认关闭；fetchData保页/getData回第一页；searchParams替换与重置、防抖；新增/编辑/删除/全量/软刷新；分页、缓存统计、列操作与取消接口 | S:AbortSignal未传apiFn；失败不写error，公开取数入口吞异常
+useTableColumns.ts[CU4M]: F:为保留useTable提供内存列配置及检查状态，派生当前显示列并支持单个、批量编辑和重排 | R:code:frontend/src/hooks/core/useTable.ts,code:frontend/src/types/component/index.ts | A:getColumnKey/getColumnVisibility/getColumnChecks；visible优先于checked；selection/expand/index合成key和本地化标题；columns与columnChecks；增删/更新/显隐/重排/查询；工厂重置和深监听保留已有显隐 | S:没有存储持久化；resetColumns仍按同key保留显隐，非全重置
+useTableHeight.ts[CU5S]: F:供原生业务共用的ArtTable计算容器高度，将工具栏、分页及间距从父容器高度中扣除 | R:code:frontend/src/components/core/tables/art-table/index.vue | A:useTableHeight返回containerHeight；四个高度/显隐Ref输入；无偏移返回100%；有偏移返回calc百分比减像素；禁用表头仅扣分页；分页高度为0不扣分页间距 | S:启用表头且实测为0时仍预留44加12px；本hook不测量DOM
+useTheme.ts[CU6S]: F:在应用启动及Art设置切换中应用亮色、暗色、自动主题，同步根节点样式、Element主题色和本地设置状态 | R:code:frontend/src/App.vue,code:frontend/src/store/modules/setting.ts,code:frontend/src/utils/ui/colors.ts,code:frontend/src/components/core/layouts/art-settings-panel/composables/useSettingsPanel.ts | A:initializeTheme由App启动调用；useTheme暴露设置/自动/切换及prefersDark；系统主题类映射；九级明暗色与初始化圆角；双帧后恢复过渡；setting保存实际类型与选择模式 | S:切主题覆盖html整串class；initializeTheme仅初始化即AUTO才装偏好监听，切AUTO自身不补装；保留设置面板另有独立监听
+
+===/<repository>/frontend/src/hooks/===
+index.ts[CU4T]: F:集中重导出Art权限、表格、主题、图表、布局及顶栏等组合函数 | R:code:frontend/src/hooks/core/useTable.ts,code:frontend/src/hooks/core/useChart.ts | A:提供useCommon/useAppMode/useAuth、表格列、主题节庆快速入口、图表操作和自动高度入口 | S:-
+
+===/<repository>/frontend/src/locales/===
+index.ts[CL6S]: F:创建中英文Vue国际化实例，尝试从版本化用户状态与旧格式存储恢复语言偏好 | R:code:frontend/src/utils/storage/storage-key-manager.ts,code:frontend/src/utils/storage/storage.ts,code:frontend/src/store/modules/user.ts | A:导出languageOptions与全局$t；默认/回退为zh；同步载入两份消息；legacy=false及globalInjection=true | S:旧格式助手已返回解析对象，此分支再JSON.parse可能失败并回退中文；语言字典不代表原生全部业务已翻译
+
+===/<repository>/frontend/src/locales/langs/===
+en.json[FL4M]: F:保存Art通用交互、表格、设置、登录、菜单与异常页的英文消息 | R:code:frontend/src/locales/index.ts | A:按httpMsg/topBar/common/search/setting/worktab/login/menus/table等命名空间提供消息及部分有序数组 | S:保留注册和旧演示菜单文案，不代表这些功能或入口仍启用
+zh.json[FL4M]: F:提供中文默认国际化文案，覆盖通用提示、主题设置、表格和Art模板菜单 | R:code:frontend/src/locales/index.ts | A:与英文对应的分组键；布局/主题等有序名称数组；表单筛选和异常提示；旧登录及演示文案 | S:中文文案中的注册、模板和演示名称不构成当前业务能力证明
+
+===/<repository>/frontend/src/plugins/===
+echarts.ts[IU4T]: F:按需注册ECharts图表、交互组件和Canvas渲染器，提供共享实例与图形工具 | R:code:frontend/src/hooks/core/useChart.ts | A:注册柱/线/饼/散点/雷达/地图/K线及提示缩放工具等组件；导出echarts、graphic和选项类型 | S:-
+index.ts[CU3T]: F:统一重导出本地ECharts插件配置及其公共接口 | R:code:frontend/src/plugins/echarts.ts | A:export所有echarts模块导出 | S:-
+
+===/<repository>/frontend/src/router/core/===
+ComponentLoader.ts[CU6T]: F:以Vite构建期views模块表解析菜单组件，优先直接文件再试index文件，提供原生布局与保留iframe视图的异步加载器以及空白和错误占位组件 | R:code:frontend/src/router/core/RouteTransformer.ts,code:frontend/src/views/index/index.vue,code:frontend/src/views/outside/Iframe.vue | A:ComponentLoader；load(componentPath)返回异步组件函数；loadLayout()；loadIframe() | S:组件路径按views相对后缀拼接，不接收任意URL；空路径给空组件，未知路径仅告警并渲染错误占位，不抛错阻断注册
+IframeRouteManager.ts[CU4T]: F:提供保留iframe路由的单例注册表，按路径去重、查询和清空，并可将路由数组存入或读回sessionStorage；当前业务路由未配置iframe | R:code:frontend/src/router/core/RouteTransformer.ts,code:frontend/src/views/outside/Iframe.vue | A:getInstance()；add/getAll/findByPath；clear()；save/load()；存储键iframeRoutes | S:去重不覆盖旧项；clear及空save不删存储；load仅JSON解析，无结构验证
+MenuProcessor.ts[AU6M]: F:取得当前会话可达的菜单路由，递归剔除无页面叶项并保留目录与外链，规范化相对路径并推导目录默认落点，供守卫注册动态路由 | R:code:frontend/src/api/system-manage.ts,code:frontend/src/router/modules/index.ts,code:frontend/src/router/guards/beforeEach.ts | A:MenuProcessor；getMenuList()返回规范化AppRouteRecord数组；validateMenuList()仅判断非空数组 | S:所谓后端分支实际筛选本地routeModules，未请求服务端菜单，前端角色分支未调用；嵌套绝对路径只记日志；显式空children目录仍保留
+RoutePermissionValidator.ts[MI6S]: F:按菜单路由树判断前端路径可达性，支持根路径、精确路径、动态参数及父路径前缀，并将不可达目标回退为首页 | R:code:frontend/src/router/guards/beforeEach.ts,code:frontend/src/api/native-navigation.ts,code:src/server.js | A:静态hasPermission；buildMenuPathSet；checkPathPrefix；matchRoute；isDynamicRouteMatch；validatePath返回path/hasPermission | S:已列父路径可放行任意后缀，隐藏元数据不排除；此处用于初始化重定向，不能替代每跳canOpenPath检查或服务端业务授权
+RouteRegistry.ts[AU7T]: F:组合路由校验器和转换器，将有名且未存在的菜单顶层路由加入Vue Router，保留移除回调并管理动态注册、注销和错误路径标记状态 | R:code:frontend/src/router/core/RouteValidator.ts,code:frontend/src/router/core/RouteTransformer.ts,code:frontend/src/router/guards/beforeEach.ts | A:RouteRegistry(router)；register(menuList)；unregister()；isRegistered()；getRemoveRouteFns()；markAsRegistered() | S:重复名称在校验器中仅为警告；已注册时整批跳过；中途转换或添加抛错不会自动撤销已添加路由，移除列表仅在整批结束后保存
+RouteTransformer.ts[AU6S]: F:把菜单路由递归转换为可注册配置，按层级装载原生页面、统一布局或保留的iframe适配组件 | R:code:frontend/src/router/core/ComponentLoader.ts,code:frontend/src/router/core/IframeRouteManager.ts | A:RouteTransformer(componentLoader)；transform(route,depth=0)返回含子路由的转换结果 | S:顶级包装将外层路径缩为首段且清空name；普通顶级叶子将原路径留在子项，并直接写回源meta.isFirstLevel。
+RouteValidator.ts[KU6S]: F:检查动态路由树的名称与同父组件重复、组件缺失及嵌套Layout误用，为注册器提供结构检查结果 | R:code:frontend/src/router/core/RouteRegistry.ts,code:frontend/src/router/routesAlias.ts | A:RouteValidator.validate(routes)返回valid、errors、warnings；valid仅由errors是否为空决定 | S:重复只记warnings；嵌套Layout仅去重写控制台，不阻断注册；任意真值component会通过缺失检查，不验证路径存在。
+index.ts[CU2T]: F:为导航守卫集中提供路由注册、转换、校验、组件加载、菜单处理、iframe管理和路径权限核心类 | R:code:frontend/src/router/guards/beforeEach.ts | A:七个核心类的具名转发导出；无默认导出或运行时初始化 | S:-
+
+===/<repository>/frontend/src/router/guards/===
+afterEach.ts[AU4T]: F:在导航完成后复位主内容滚动位置，并收尾顶部进度条和动态路由初始化加载层 | R:code:frontend/src/router/guards/beforeEach.ts,code:frontend/src/hooks/core/useCommon.ts | A:setupAfterEachGuard(router)注册后置回调；启用进度条时完成后600毫秒移除；pendingLoading时于nextTick隐藏加载并清标记 | S:-
+beforeEach.ts[MI8L]: F:编排登录与模块访问检查、会话刷新、动态路由初始化、根路径落点、页面标题及工作标签，并隔离初始化异常跳转 | R:code:frontend/src/api/native-navigation.ts,code:frontend/src/api/auth.ts,code:frontend/src/router/core/MenuProcessor.ts,code:frontend/src/router/core/RouteRegistry.ts,code:frontend/src/router/routes/staticRoutes.ts | A:setupBeforeEachGuard(router)；getPendingLoading/resetPendingLoading；getRouteInitFailed/resetRouteInitState；resetRouterState(delay)延时注销动态路由、清菜单和iframe记录 | S:已登录后每跳以buttons检查模块权限；404通配不算匿名白名单。并发初始化取消当前跳转；非401初始化失败锁定，须刷新或重置状态后重试。菜单路径匹配不代替服务端业务授权。
+
+===/<repository>/frontend/src/router/===
+index.ts[EU6T]: F:建立Hash路由并安装旧原单地址兼容、离页保护、全局导航守卫与进度条，向Vue应用提供统一路由入口 | R:code:frontend/src/composables/useUnsavedChanges.ts,code:frontend/src/api/labos-client.ts,code:frontend/src/router/guards/beforeEach.ts | A:router实例；initRouter(app)；HOME_PAGE_PATH为空时采用菜单首个有效落点 | S:仅完整合法旧原单hash被转换，转换后仍经过离页及身份守卫；保存中或结果待确认禁止离页，脏输入可确认放弃；关闭窗口另检查全部未保存状态。
+routesAlias.ts[CU2T]: F:集中定义路由布局组件标识和登录路径，供加载器及身份守卫共同引用 | R:code:frontend/src/router/core/ComponentLoader.ts,code:frontend/src/router/guards/beforeEach.ts | A:RoutesAlias.Layout=/index/index；RoutesAlias.Login=/auth/login | S:-
+
+===/<repository>/frontend/src/router/modules/===
+index.ts[FU6S]: F:声明LabOS原生工作台、物资办理与台账、通用业务档案、导出备份、系统管理、审计和回收站的页面路由树 | R:code:frontend/src/api/system-manage.ts,code:frontend/src/router/routes/asyncRoutes.ts | A:routeModules:AppRouteRecord[]；物资与系统管理目录配置默认落点；隐藏办理、详情及固定修订原单路由保留参数和activePath | S:isHide只隐藏菜单不关闭页面，activePath只指定所属导航；实际外壳导航还取服务器配置，不应把该树当作完整可见菜单或业务授权表。
+
+===/<repository>/frontend/src/router/routes/===
+asyncRoutes.ts[FU2T]: F:向保留的菜单前端模式接口暴露本地原生路由定义 | R:code:frontend/src/router/modules/index.ts,code:frontend/src/router/core/MenuProcessor.ts | A:asyncRoutes:AppRouteRecord[]直接引用routeModules；本文件不复制、过滤或注册路由 | S:-
+staticRoutes.ts[FU3T]: F:声明登录、403、通配404和500页面的基础路由，按需加载对应页面且不显示工作标签 | R:code:frontend/src/router/index.ts,code:frontend/src/router/guards/beforeEach.ts | A:staticRoutes:AppRouteRecordRaw[]；登录路径/auth/login；错误路径/403、/:pathMatch(.*)*、/500 | S:守卫将通配404排除出匿名静态白名单，未知业务地址未登录仍先转登录。
+
+===/<repository>/frontend/src/store/===
+index.ts[RD6T]: F:创建全局Pinia实例并安装持久化插件，以版本化localStorage键和JSON序列化初始化声明持久化的状态仓库 | R:code:frontend/src/utils/storage/storage-key-manager.ts,code:frontend/src/utils/storage/storage-config.ts | A:store单例；initStore(app)；createPersistedState全局key函数；StorageKeyManager取键及跨版本复制；JSON.stringify/parse；各store的pick/omit由插件执行 | S:显式persist.key也先经全局版本化函数；无当前键时复制首个匹配旧键，不排序版本也不删旧值；未声明persist的store不持久化
+
+===/<repository>/frontend/src/store/modules/===
+menu.ts[CD5S]: F:维护导航菜单、首页路径、菜单宽度和动态路由移除回调，供路由初始化及Art导航组件共享 | R:code:frontend/src/router/guards/beforeEach.ts,code:frontend/src/router/index.ts | A:useMenuStore；menuList/menuWidth/removeRouteFns；setMenuList及首页get/set；追加移除回调；执行全部动态路由移除；仅清空回调列表 | S:未配置持久化；HOME_PAGE_PATH非空时优先于首菜单；clearRemoveRouteFns只丢回调，不移除路由
+setting.ts[CU6L]: F:集中保存应用主题及Art布局、导航、显隐、动画和节日偏好，提供对应动作与主题计算属性 | R:code:frontend/src/store/index.ts,code:frontend/src/config/setting.ts,code:frontend/src/hooks/core/useTheme.ts,code:frontend/src/utils/ui/colors.ts | A:useSettingStore与SETTING_DEFAULT_CONFIG；主题实际类型/模式/色及菜单样式；菜单布局/宽度/展开及双列文本；页签/面包屑/水印等开关；刷新切换和圆角CSS写入；节日日期及烟花状态 | S:整份状态存版本化localStorage键，不按账号隔离；setGlopTheme另写sys-theme；部分布局开关仅由保留Art模板消费
+table.ts[CD5T]: F:为原生业务共用ArtTable及保留工具栏共享表格密度、斑马纹、边框、表头背景和全屏状态 | R:code:frontend/src/store/index.ts,code:frontend/src/components/core/tables/art-table/index.vue | A:useTableStore；tableSize默认DEFAULT；isZebra/isBorder/isHeaderBackground默认false；isFullScreen默认false；对应set动作 | S:使用非账号隔离的版本化localStorage键，isFullScreen也持久化，不仅保存外观
+user.ts[CI7M]: F:承接LabOS会话返回的用户身份与权限信息，管理登录、语言、会话错误及保留搜索/锁屏状态，并编排客户端登出清理 | R:code:frontend/src/api/auth.ts,code:frontend/src/router/guards/beforeEach.ts,code:frontend/src/store/index.ts,code:frontend/src/store/modules/worktab.ts | A:useUserStore；info/isLogin/token/appVersion/sessionError；setUserInfo换用户时清页签及缓存排除；语言与标题更新；搜索历史/锁状态/令牌动作；logOut清身份、iframe缓存及路由后携redirect到Login | S:仅language从版本化localStorage恢复并写入，身份/令牌/锁密码均仅内存；logOut本身不调用后端退出，不能据isLogin或info代替API会话与权限校验
+worktab.ts[CD5L]: F:维护路由工作页签、固定顺序与KeepAlive排除名单，供路由守卫及保留Art页签组件使用 | R:code:frontend/src/store/index.ts,code:frontend/src/store/modules/user.ts,code:frontend/src/components/core/layouts/art-work-tab/index.vue | A:useWorktabStore及current/opened/keepAliveExclude；按name优先再path复用并更新query；单项及左右/其他/全部关闭；固定切换与不可关闭保护；路由有效性校验；自定义标题、清空与快照接口 | S:整份状态存非账号隔离版本化键；无固定项时removeAll保留首页；validateWorktabs只校正状态不导航；userId变化另清opened/排除但不清current
+
+===/<repository>/frontend/src/types/api/===
+api.d.ts[FI5S]: F:声明全局Api命名空间中的分页、认证与用户角色管理数据结构 | R:code:frontend/src/api/auth.ts,code:frontend/src/store/modules/user.ts | A:Common定义current/size/total与records分页；Auth定义登录和UserInfo；SystemManage定义用户角色列表及部分搜索字段；EnableStatus为字符串1或2 | S:原生登录实际接收username并使用会话；此处userName及双令牌登录声明不是当前接口合同
+
+===/<repository>/frontend/src/types/common/===
+index.ts[FG3T]: F:汇集跨页面基础数据、状态及界面配置的通用类型 | R:code:frontend/src/types/common/response.ts | A:重导出响应类型；约束状态/性别/排序/操作字面量；定义键值对与时间范围；声明文件信息和坐标尺寸；限定断点/主题/语言/环境/弹窗类型 | S:-
+response.ts[FN4T]: F:定义保留Art请求封装使用的泛型响应信封 | R:code:frontend/src/utils/http/index.ts | A:BaseResponse以unknown为默认数据类型；要求数字code、字符串msg及泛型data | S:原生认证走labos-client的request，不经过此Axios信封解包
+
+===/<repository>/frontend/src/types/component/===
+chart.ts[FU4M]: F:声明图表Props、数据项、主题和图表初始化辅助类型 | R:code:frontend/src/hooks/core/useChart.ts | A:复用EChartsOption；定义高度/空态/坐标轴/交互开关；覆盖柱线雷达环形K线散点地图及双向柱图；提供图例与符号枚举；声明配置生成器/事件回调/错误结构 | S:-
+index.ts[FU5S]: F:声明搜索、表格、分页、表单规则和对话框的公共配置结构 | R:code:frontend/src/components/core/tables/art-table/index.vue,code:frontend/src/hooks/core/useTableColumns.ts | A:SearchComponentType限定控件种类；SearchChangeParams封装字段和值；ColumnOption定义列类型/宽度/固定/排序/过滤/显隐/渲染及插槽；PaginationConfig定义页码和总量；FormRule声明校验项；DialogConfig声明弹窗交互开关 | S:-
+
+===/<repository>/frontend/src/types/config/===
+index.ts[FC4M]: F:声明Art系统外观、快捷入口、头栏及环境配置的组合结构 | R:code:frontend/src/config/index.ts | A:约束主题与菜单布局；定义节庆日期和资源；定义系统名称及品牌信息；定义应用/链接快捷项；SystemConfig聚合主题菜单头栏；EnvConfig与AppConfig声明环境标记和构建变量 | S:-
+
+===/<repository>/frontend/src/types/directive/===
+directive.d.ts[FU3T]: F:为Vue模板扩展四类全局指令的类型提示 | R:code:frontend/src/directives/index.ts | A:从指令聚合入口导入类型；增强vue模块的GlobalDirectives；声明vAuth/vRoles/vRipple/vHighlight | S:当前main只注册ripple；有类型提示不表示其余三类已在运行时注册
+
+===/<repository>/frontend/src/types/import/===
+auto-imports.d.ts[FV4M]: F:为Vite自动导入的Vue、Router、Pinia、VueUse和Element消息服务补充全局变量及Vue类型声明 | R:code:frontend/vite.config.ts | A:declare global；typeof import定位库成员；重导出Vue常用类型 | S:插件生成的类型文件不提供运行时实现，不宜手改
+components.d.ts[FV4S]: F:为自动解析的Art、本地业务、Element和路由组件补充Vue全局组件与加载指令类型 | R:code:frontend/vite.config.ts | A:扩展vue的GlobalComponents及GlobalDirectives；组件映射到原模块默认导出 | S:开发访问页面可重写声明，不能据声明认定组件已挂载
+
+===/<repository>/frontend/src/types/===
+index.ts[FG3T]: F:提供通用、组件、状态、路由与配置类型的统一导出入口 | R:- | A:依次重导出common/component/store/router/config；不在此入口重导出chart模块 | S:-
+
+===/<repository>/frontend/src/types/router/===
+index.ts[FU5T]: F:声明带菜单、权限和标签页元数据的应用路由记录 | R:code:frontend/src/router/core/RouteTransformer.ts,code:frontend/src/router/core/RoutePermissionValidator.ts | A:RouteMeta要求title并支持任意额外键；包含显隐/徽章/链接/iframe/缓存/角色/操作权限；定义固定标签与激活路径；AppRouteRecord替换原始meta/children/component；支持递归子路由和组件字符串或异步函数 | S:转换器实际把component交给字符串组件加载器，声明允许的异步函数不能据此视为受支持输入
+
+===/<repository>/frontend/src/types/store/===
+index.ts[FD4S]: F:声明主题菜单样式、工作标签及Store状态的参考结构 | R:code:frontend/src/store/modules/user.ts,code:frontend/src/store/modules/menu.ts | A:系统主题映射排除AUTO；定义菜单颜色与图片；SettingState包含显示偏好；WorkTab包含路径/查询/缓存/固定状态；声明用户/设置/标签/菜单状态；RootState聚合四类状态 | S:RootState未约束实际setup stores；用户字段为info/accessToken，菜单无isLoaded/collapsed
+
+===/<repository>/frontend/src/utils/constants/===
+index.ts[CG3T]: F:集中重导出网站链接常量供前端调用者使用 | R:code:frontend/src/utils/constants/links.ts | A:export所有links导出 | S:-
+links.ts[FU3T]: F:集中保留Art上游仓库、文档、社区、精简版与旧版站点链接 | R:code:frontend/src/utils/constants/index.ts | A:WEB_LINKS对象；九个字符串链接常量 | S:仅链接常量，不是当前业务导航或线上可达性证据
+
+===/<repository>/frontend/src/utils/form/===
+index.ts[CU3T]: F:集中重导出表单验证器与响应式列宽工具 | R:code:frontend/src/utils/form/validator.ts,code:frontend/src/utils/form/responsive.ts | A:两个模块的全部命名导出 | S:-
+responsive.ts[CU5S]: F:按Element二十四栅格断点计算表单列宽，提供携带默认跨度的计算器工厂 | R:code:frontend/src/components/core/forms/art-form/index.vue,code:frontend/src/components/core/forms/art-search-bar/index.vue | A:calculateResponsiveSpan及createResponsiveSpanCalculator；xs小于12回24、sm小于12回12、md小于8回8；lg/xl保留原值 | S:用空值合并选择默认值，不校验跨度范围或测量视口；断点由调用者传入
+validator.ts[KU4M]: F:保留Art通用字段格式、密码强度、身份证校验码和银行卡Luhn校验工具，供表单工具入口导出 | R:code:frontend/src/utils/form/index.ts | A:trimSpaces；电话与账号格式验证；普通和强密码验证及PasswordStrength评估；IPv4、邮箱与URL验证；validateChineseIDCard；validateBankCard | S:密码先trim；URL不限协议；身份证只验格式和校验码，不判断真实公历日期。
+
+===/<repository>/frontend/src/utils/http/===
+error.ts[CN5S]: F:为保留的Axios工具提供带状态、请求信息和时间的统一异常，将网络及HTTP失败转为本地化提示并支持日志展示 | R:code:frontend/src/utils/http/index.ts,code:frontend/src/utils/http/status.ts,code:frontend/src/locales/index.ts | A:HttpError及toLogData()；ErrorResponse/ErrorLogData类型；handleError(error)始终抛出；showError/showSuccess控制弹窗；isHttpError类型守卫 | S:存在HTTP状态时优先状态翻译而非服务端msg；showError关闭弹窗仍输出含data和stack的日志；无响应与取消统一映射400。
+index.ts[IN5M]: F:保留Art的Axios请求封装，统一令牌、JSON体、包裹式响应、提示和401退出处理，供上游编辑器等组件使用 | R:code:frontend/src/utils/http/error.ts,code:frontend/src/store/modules/user.ts,code:frontend/vite.config.ts | A:默认api提供get/post/put/del/request泛型方法；支持showErrorMessage和showSuccessMessage；POST/PUT无data时把params移入请求体；超时15秒 | S:必须收到code=200的msg/data包，不兼容原生LabOS直接JSON；默认零重试。401三秒防抖并于500毫秒后清本地登录态，不调用服务端退出接口。
+status.ts[CN2T]: F:集中提供HTTP工具及导航异常分支共享的数字状态常量 | R:code:frontend/src/utils/http/error.ts,code:frontend/src/utils/http/index.ts,code:frontend/src/router/guards/beforeEach.ts | A:ApiStatus枚举；success=200、error=400及认证、客户端和服务端错误状态 | S:-
+
+===/<repository>/frontend/src/utils/===
+index.ts[CU3T]: F:聚合UI、路由导航、系统、常量、存储、网络和表单工具的具名导出，维持旧导入路径兼容 | R:code:frontend/src/utils/http/index.ts,code:frontend/src/utils/socket/index.ts | A:各子模块具名再导出；保留@/utils兼容导入入口 | S:export *不转发默认导出，HTTP客户端和WebSocketClient不能从该入口导入。
+material-labels.ts[KH7M]: F:定义单件标签模板并校验纸张、旋转、偏移和元素范围，提供缩放移位及待打印实物集合校验 | R:code:frontend/src/components/labos/MaterialLabels.vue,code:tests/art-native-material-tools.test.js | A:schema1及十一字段；纸宽长15至200mm、偏移正负10mm、字号5至48；0或90度；二维码最小12mm；移动按0.1mm；1至1000件且编码非空不重复 | S:旧barcode被剔除并补隐藏unit；隐藏元素不查纸内边界；calibrated=false仅用于旧模板读取，不可据此绕过保存打印校准；实际文字溢出由组件另测
+material-scanner.ts[IH6T]: F:按需加载同源ZXing扫码引擎并从Canvas像素解析多个有效码文，供原生扫码组件调用 | R:code:frontend/src/components/labos/MaterialScanner.vue,code:tests/art-native-material-tools.test.js | A:scannerEngine共享Promise；/vendor/zxing-wasm/3.1.5/资源；脚本20秒超时；decodeCanvas取首码；decodeCanvasCodes最多3个八类码、去重且文本最长4096 | S:失败清Promise并清理WASM以允许后续重载；trim只用于空值判断，返回原文本；本工具不申请相机或解析业务身份
+router.ts[CU4T]: F:统一顶部进度条设置、菜单标题翻译及浏览器页面标题拼接，供路由入口、守卫和保留的菜单组件共用 | R:code:frontend/src/config/index.ts,code:frontend/src/locales/index.ts,code:frontend/src/router/guards/beforeEach.ts | A:AppRouteRecordRaw类型；configureNProgress()；setPageTitle(to)延后150毫秒写标题；formatMenuTitle(title) | S:仅menus.前缀走翻译，缺失时取键末段；无meta.title时不清除原页面标题。
+
+===/<repository>/frontend/src/utils/navigation/===
+index.ts[CU1T]: F:集中导出菜单跳转、首页路径查找和工作标签写入工具 | R:code:frontend/src/utils/navigation/jump.ts,code:frontend/src/utils/navigation/worktab.ts,code:frontend/src/utils/navigation/route.ts | A:jump、worktab、route三个模块的具名再导出 | S:-
+jump.ts[AU4T]: F:为保留的Art菜单组件选择内部路由或外部窗口，支持递归转到首个可导航子项并回退父路径 | R:code:frontend/src/utils/navigation/route.ts,code:frontend/src/router/index.ts | A:openExternalLink(link)新窗打开；handleMenuJump(item,jumpToFirst=false)执行菜单跳转 | S:首子项分支只要带link即开外窗，不再检查isIframe；无可导航子项才回退父路径。
+route.ts[CU5T]: F:定义菜单默认落点可用性、旧iframe路径识别及深度优先首页查找规则，为菜单状态和菜单跳转提供共用判断 | R:code:frontend/src/store/modules/menu.ts,code:frontend/src/utils/navigation/jump.ts | A:isIframe(url)判断/outside/iframe/前缀；isNavigableMenuItem(menuItem)；getFirstMenuPath(menuList)返回带前导斜杠的首个落点或空串 | S:可导航只检查非空path与隐藏/全屏标记，不检查权限、组件或协议；隐藏全屏页仍可作首页，子项无落点时回退当前目录。
+worktab.ts[AU5T]: F:按路由元数据和标签栏设置向工作标签状态写入页面信息，保留旧iframe标题读取适配 | R:code:frontend/src/store/modules/worktab.ts,code:frontend/src/router/guards/beforeEach.ts,code:frontend/src/router/core/IframeRouteManager.ts | A:setWorktab(to)；收集标题、图标、路由身份、缓存、参数及查询，普通页面还传fixedTab | S:关闭标签栏时普通首页仍会写标签；iframe按路径前缀识别且要求登记记录；最终由store优先按name复用，动态参数页不会各开一签。
+
+===/<repository>/frontend/src/utils/socket/===
+index.ts[RN5L]: F:保留当前原生业务未接入的WebSocket单例工具，管理连接超时、待发队列、定时ping、状态和带抖动的限次退避重连 | R:- | A:默认WebSocketClient类；getInstance(options)/destroyInstance()；init()/close(force?)；send(data,immediate=false)；isWebSocketConnected与connectionStatusText只读状态 | S:未传URL仍读旧process.env；单例后取只改回调和显式URL，已开连接不切换；close不清队列；心跳只测OPEN，不验证pong。
+
+===/<repository>/frontend/src/utils/storage/===
+index.ts[CD2T]: F:统一导出浏览器存储兼容工具、键配置与版本键管理器 | R:code:frontend/src/utils/storage/storage.ts,code:frontend/src/utils/storage/storage-config.ts,code:frontend/src/utils/storage/storage-key-manager.ts | A:storage/storage-config/storage-key-manager全部命名导出 | S:-
+storage-config.ts[FD5S]: F:集中定义浏览器存储前缀、版本及固定键，生成版本化键、旧格式键和匹配/提取规则 | R:code:frontend/vite.config.ts,code:frontend/src/utils/storage/storage-key-manager.ts,code:frontend/src/utils/storage/storage.ts | A:StorageConfig静态类；CURRENT_VERSION取__APP_VERSION__；sys-v版本前缀；sys-version/sys-theme及用户/响应式键；生成键与正则、判别和提取；升级/登出延迟1000ms | S:当前Vite注入art-migration-2，但旧键匹配与版本提取按非连字符段处理，不能正确识别该标识；sys-theme不随版本变化
+storage-key-manager.ts[PD6T]: F:为Pinia持久化及语言初始化选择当前版本localStorage键，缺失时尝试复制其他版本同存储ID的内容 | R:code:frontend/src/utils/storage/storage-config.ts,code:frontend/src/store/index.ts,code:frontend/src/locales/index.ts | A:StorageKeyManager.getStorageKey(storeId)；当前键生成与存在判定；遍历同源存储匹配旧键；复制写入并返回当前键；迁移失败仅警告 | S:当前键即使空串也阻止迁移；复制首个有值匹配键，不排序版本、不验JSON也不删旧键；旧键正则不兼容当前带连字符构建标识
+storage.ts[CR5M]: F:保留浏览器存储兼容检查、旧格式读取和异常登出工具；当前语言初始化仅使用旧存储读取回退 | R:code:frontend/src/utils/storage/storage-config.ts,code:frontend/src/store/modules/user.ts,code:frontend/src/locales/index.ts | A:getSystemStorage/getSysVersion；validateStorageData(requireAuth=false)；checkStorageCompatibility；检查当前/任意版本键与旧格式；requireAuth控制异常处理；延迟清理及客户端登出 | S:检查主要看键存在，不验证JSON或身份；requireAuth=true且存储缺失/异常时可清空整个同源localStorage；当前启动未接入这些兼容检查
+
+===/<repository>/frontend/src/utils/sys/===
+console.ts[CO1T]: F:保留Art模板欢迎脚本，模块导入时向控制台输出彩色项目提示和公开支持信息 | R:- | A:顶层asciiArt字符串；console.log导入副作用；无导出 | S:原生main未导入此模板欢迎脚本
+error-handle.ts[CO4S]: F:保留统一浏览器错误日志工具，供显式安装时捕获Vue、脚本、未处理Promise和静态资源异常 | R:- | A:setupErrorHandle覆盖Vue处理器与window.onerror；vueErrorHandler/scriptErrorHandler；Promise拒绝监听；IMG/SCRIPT/LINK捕获阶段监听；过滤ResizeObserver噪声及空source的Script error；仅console.error无实际上报 | S:当前main未安装；重复安装会累加匿名全局事件监听
+index.ts[CM2T]: F:以系统工具命名入口转导出共享mitt事件总线 | R:code:frontend/src/utils/sys/mittBus.ts | A:将mittBus默认导出转为命名mittBus；不转导出欢迎脚本或错误处理器 | S:-
+mittBus.ts[CM4T]: F:提供保留Art模板跨组件通信的类型化mitt单例，用于节日效果及设置、搜索、聊天和锁屏触发 | R:code:frontend/src/hooks/core/useCeremony.ts | A:默认导出Emitter<Events>；triggerFireworks接收可选图片字符串；openSetting/openSearchDialog/openChat/openLockScreen无参；共享on/off/emit接口 | S:事件与订阅仅在内存，组件卸载须自行off，不自动回收
+
+===/<repository>/frontend/src/utils/table/===
+tableCache.ts[CP4M]: F:为保留useTable提供按请求参数hash索引的内存缓存，记录过期、标签、访问统计并支持多种失效策略 | R:code:frontend/src/hooks/core/useTable.ts | A:TableCache/ApiResponse/CacheItem与失效枚举；默认5分钟、50条；set/get及过期清理；clearCurrentSearch仅删精确参数hash；分页标签和子串匹配清理；统计数据大小及平均访问数 | S:淘汰先比访问次数再时间；插入前仅超限才删，容量可达maxSize加1
+tableConfig.ts[FC3T]: F:定义保留useTable使用的请求分页字段及响应列表、总数、页码和容量候选名 | R:code:frontend/src/hooks/core/useTable.ts,code:frontend/src/utils/table/tableUtils.ts | A:tableConfig；recordFields按list/data/records/items/result/rows排序；total/count；current/page/pageNum；size/pageSize/limit；请求默认current与size | S:嵌套data列表分支固定list/records/items，不随recordFields扩展
+tableUtils.ts[CD4M]: F:为保留useTable适配数组及对象响应、提取数据、校正分页，并提供可控异步防抖和错误标准化 | R:code:frontend/src/hooks/core/useTable.ts,code:frontend/src/utils/table/tableConfig.ts,code:frontend/src/utils/table/tableCache.ts | A:defaultResponseAdapter及extractTableData；顶层候选与嵌套data读取；分页更新total/current并限制最大页；createSmartDebounce含cancel/flush；createErrorHandler回调并返回TableError；BaseRequestParams/TableError类型 | S:防抖被覆盖或cancel的旧Promise不结算；分页不应用response.size
+
+===/<repository>/frontend/src/utils/ui/===
+animation.ts[CU4T]: F:按点击位置生成主题切换扩散参数并管理页面主题过渡类 | R:code:frontend/src/hooks/core/useTheme.ts,code:frontend/src/hooks/core/useCommon.ts | A:themeAnimation写入根节点x/y/r变量；支持ViewTransition时包裹主题切换否则直接切换；在亮暗主题间翻转；toggleTransition添加theme-change或300毫秒后移除 | S:切换会退出AUTO模式；refresh只改store标记，不重载浏览器
+colors.ts[CU5M]: F:提供十六进制颜色转换、混色与Element主题CSS变量生成 | R:code:frontend/src/hooks/core/useTheme.ts,code:frontend/src/store/modules/setting.ts | A:读取根CSS变量；校验3/6位hex和整数RGB；hexToRgba夹紧透明度；colourBlend夹紧混合比例；生成明暗各9级主题色；setElementThemeColor再生成15级白色混合变体 | S:hexToRgb校验时trim但解析不trim；明暗level不夹紧；主题写入可能在校验抛错前已部分修改CSS变量
+emojo.ts[CU2T]: F:提供消息提示使用的状态码文本表情映射 | R:code:frontend/src/components/core/forms/art-wang-editor/index.vue | A:默认导出EmojiText字符串索引对象；定义0/200/400/500四个键；分别表示空态/成功/请求错误/服务器错误 | S:-
+iconify-loader.ts[FU2T]: F:保留Iconify离线图标集导入与注册的说明占位 | R:code:frontend/src/components/core/base/art-svg-icon/index.vue | A:展示addCollection与ri及动画图标集的导入注册写法；全部代码为注释，无运行时导入或注册 | S:当前ArtSvgIcon使用Element图标映射，不依赖此加载器
+index.ts[CU3T]: F:提供颜色、加载遮罩和标签布局工具的聚合导出入口 | R:code:frontend/src/utils/ui/colors.ts,code:frontend/src/utils/ui/loading.ts | A:以export星号重导出colors/loading/tabs/emojo；不重导出animation或iconify-loader | S:emojo只有默认导出，星号转导出不会暴露EmojiText
+loading.ts[CU5T]: F:为路由初始化提供锁定交互的共享全屏加载遮罩 | R:code:frontend/src/router/guards/beforeEach.ts,code:frontend/src/router/guards/afterEach.ts,code:frontend/src/assets/svg/loading.ts | A:loadingService维护单个Element Loading实例；showLoading仅在实例缺失时创建；按html的dark类选背景；使用四点SVG和art-loading-fix类；返回关闭函数；hideLoading关闭并清空实例 | S:没有引用计数，任一调用方关闭都会移除共享遮罩；已显示时再调用不会更新主题背景
+tabs.ts[FC3T]: F:提供三种工作标签样式的顶部间距与内容高度数值 | R:- | A:TAB_CONFIG按tab-default/tab-card/tab-google区分；每项含openTop/closeTop/openHeight/closeHeight；card与google取值相同；getTabConfig对未知样式回退tab-card | S:-
+
+===/<repository>/frontend/src/views/audit/===
+index.vue[AU7T]: F:在Art原生审计页查看、导出和永久清理操作日志 | R:code:frontend/src/api/native-admin.ts,code:frontend/src/composables/useUnsavedChanges.ts,code:src/server.js | A:按对象模块加载最新500条；每页20条本地分页；按export.read与audit.delete显示操作；CSV导出全部已加载行；单条删除和含截止当天的模块清理均先确认；busy/uncertain防重复写并接入离开保护 | S:服务器清理范围不限已加载500条；写入失败可能结果不确定，此时刷新只重读日志，不解除uncertain锁
+
+===/<repository>/frontend/src/views/auth/login/===
+index.vue[EI7T]: F:提供原生登录及首次管理员初始化表单，检查现有会话并进入允许的本地业务路由 | R:code:frontend/src/api/auth.ts,code:frontend/src/api/native-navigation.ts,code:frontend/src/store/modules/user.ts,code:src/server.js | A:checkSession读取会话与初始化状态；submit提交登录或初始化及密码确认；enter设置用户状态并安全重定向 | S:初始化用户名由服务端提供且只读；写入结果不明时锁定提交，仅允许核对会话，不能直接重试
+
+===/<repository>/frontend/src/views/dashboard/===
+index.vue[AU5T]: F:呈现按服务端配置排序的工作台指标和有权限的业务入口，提供加载错误及重试状态 | R:code:frontend/src/api/native-admin.ts,code:frontend/src/api/native-navigation.ts,code:src/server.js | A:load并行读取统计与显示配置；metric换算总数、预警及收支；模块入口展示记录数并跳转原生页面 | S:统计来自通用 records，不是新版物资库存或办理指标；任一读取失败都不会局部替换现有统计与配置
+
+===/<repository>/frontend/src/views/datahub/===
+index.vue[AR7S]: F:提供通用数据导出、通用与新版物资的独立备份恢复入口，并保护文件选择及不确定提交 | R:code:frontend/src/api/labos-client.ts,code:frontend/src/composables/useUnsavedChanges.ts,code:src/server.js,code:src/materials.js | A:download选择导出及双备份下载；selectFile核验各自备份格式；restore确认提交并校验完成响应；changeTab经离开保护后清空文件 | S:通用恢复追加记录，不能还原新版物资；物资恢复仅允空库且账号须同名预建。结果不明锁定本页，不提供自动重试或解除
+
+===/<repository>/frontend/src/views/exception/403/===
+index.vue[EU3T]: F:将无权访问场景映射到共享异常展示页 | R:code:frontend/src/components/core/views/exception/ArtException.vue | A:Exception403传入403插画、本地化说明与返回首页按钮文案 | S:-
+
+===/<repository>/frontend/src/views/exception/404/===
+index.vue[EU3T]: F:将页面不存在场景映射到共享异常展示页 | R:code:frontend/src/components/core/views/exception/ArtException.vue | A:Exception404传入404插画、本地化说明与返回首页按钮文案 | S:-
+
+===/<repository>/frontend/src/views/exception/500/===
+index.vue[EU3T]: F:将服务错误展示场景映射到共享异常页 | R:code:frontend/src/components/core/views/exception/ArtException.vue | A:Exception500传入500插画、本地化说明与返回首页按钮文案 | S:-
+
+===/<repository>/frontend/src/views/index/===
+index.vue[AU7S]: F:编排原生业务主壳、权限导航、账号菜单及移动抽屉，承载业务路由与注销交互 | R:code:frontend/src/api/native-navigation.ts,code:frontend/src/composables/useUnsavedChanges.ts,code:frontend/src/views/index/style.scss | A:loadNavigation读取并整理菜单；navigate切换原生路由；drawerKeys约束抽屉焦点；logout经离开保护后注销服务端会话 | S:自身渲染菜单和RouterView，不挂载模板侧栏或工作标签；路由以path为key，查询变动复用页面。服务端注销成功后才清空前端登录
+style.scss[CU4T]: F:为主壳提供弹性布局、主区滚动和窄屏侧栏定位的作用域样式 | R:code:frontend/src/views/index/index.vue,code:frontend/src/assets/styles/labos.css | A:约束app-main与app-content尺寸；767px以下切换固定侧栏及页面滚动；保留模板内容区深层样式 | S:页头无#app-header，实际sticky由全局labos.css提供
+
+===/<repository>/frontend/src/views/management/===
+index.vue[AI7S]: F:编排账号、角色权限、导航与工作台配置管理，保留未保存输入并提供不确定写入的人工核对 | R:code:frontend/src/api/native-admin.ts,code:frontend/src/api/user-import.ts,code:frontend/src/composables/useUnsavedChanges.ts,code:src/server.js | A:saveAccount新增或编辑账号；submitImport确认CSV账号导入；saveRole保存角色权限；saveConfiguration逐项保存配置；refresh读取核对快照；resolveUncertain放弃输入解锁 | S:配置逐行提交，失败前成功行不回滚；结果不明的解锁只清空输入，不证明提交成功或重发。密码只记录变更标记，快照不能核验明文
+
+===/<repository>/frontend/src/views/materials/===
+detail.vue[AU6S]: F:展示物资档案或厂家分行库存详情、整批流水和单件记录，并按能力提供维护、位置、调整及领用入口 | R:code:frontend/src/api/materials.ts,code:frontend/src/api/labos-client.ts,code:frontend/src/views/materials/tools.vue | A:CatalogDetail按id读档案；StockDetail按stock查询身份读库存；流水/单件分页每页10条；返回保留列表筛选；SDS只显示HTTP链接 | S:库存以五元批次身份再匹配厂家，但流水和单件请求不带厂家，展示整批记录；金额仅有viewAmount时显示；过时或卸载后的响应不覆盖当前详情。
+list.vue[AU6M]: F:共用原生列表展示物资信息库与厂家分行库存，提供条件筛选、备注全文、详情、维护、扫码和领用跳转 | R:code:frontend/src/api/materials.ts,code:frontend/src/views/materials/detail.vue,code:frontend/src/views/materials/workbench.vue | A:/materials/catalog和/materials/inventory；URL驱动关键词、分类/管理方式或区域/仓库筛选；每页10/20/50条；详情保留查询上下文；正库存且可领用时提供申请入口 | S:库存请求detail=1按厂家分行，详情携批次及厂家；领用只携五元批次，不按厂家预留。筛选分页以已生效URL为准，过期请求不能覆盖新结果。
+request-original.vue[AU7T]: F:读取并展示固定申报修订核对单，生成绑定修订的二维码、Excel下载及横向A4打印窗口 | R:code:frontend/src/api/material-workbench.ts,code:frontend/src/api/materials.ts,code:src/materials.js | A:/materials/original/:id?revision=正整数；显式切换当前修订；按export能力下载Excel；打印核对单或保存PDF；返回申报工作台 | S:id与revision须为正安全整数且响应匹配；新修订不替换当前快照；本机或无效主机不生成扫码打印地址，但仍可查看下载；纸面核对不会入库。
+tools.vue[AU8L]: F:汇集物资维护、批次位置、期初补录、库存调整、单件流水、扫描标签及基础字典编号规则，替代旧前端维护入口 | R:code:frontend/src/api/material-tools.ts,code:frontend/src/api/materials.ts,code:frontend/src/composables/useUnsavedChanges.ts,code:frontend/src/components/labos/MaterialLabels.vue,code:frontend/src/components/labos/MaterialScanner.vue,code:src/materials.js | A:mode/tab选择13个维护分区；版本化档案、位置、库位和编号表单；期初/补录草稿、Excel导入、整单过账与关闭期初；库存调整和单件/流水/历史附件查询；包装码绑定及扫码转验收/领用；标签模板与选中/筛选单件打印 | S:数量3位、金额2位以字符串和BigInt校验，位置及单据使用读取版本。未知结果冻结输入与离页，仅幂等操作可原正文重试；人工解除须成功读最新并确认，不会重发。期初关闭后仅能原因补录；已入库单件码不能扫码再次验收。
+workbench.vue[AU8L]: F:统一申报填报与受控修订、本次多行到货验收和领用办理，保留事件、修订、附件及资料版本上下文 | R:code:frontend/src/api/material-workbench.ts,code:frontend/src/api/materials.ts,code:frontend/src/composables/useUnsavedChanges.ts,code:frontend/src/components/labos/MaterialScanner.vue,code:src/materials.js | A:requests/acceptance/issues工作台路由；申报表头、连续明细、建档关联和整单提交；勾选批量验收及拒收、结案、整笔冲正；领用申请、实物扫码发放、驳回和取消；附件、到货资料版本、原单及完整报表；数量3位、金额2位输入 | S:验收初始不勾选，仅选中行进入本次请求，拒收不减少需求；逐件发放量须对应实际单件码。409读新不自动换版本，须身份一致后确认采用；未知结果锁输入与离页，仅有幂等合同才复用原JSON和键重试。到货资料上传不重复入账，后续刷新失败也不能重提已成功操作。
+workflow.vue[AU7M]: F:共用原生申报、验收进度和领用列表及只读详情，提供历史验收事件、当前筛选导出和准确办理入口 | R:code:frontend/src/api/workflow-query.ts,code:frontend/src/api/material-workbench.ts,code:frontend/src/views/materials/workbench.vue | A:按路由名区分requests/acceptance/issues；关键词、状态及非领用日期筛选；每页10/20/50条；验收进度/历史事件切换；当前结果Excel；新建、详情及事件来源工作台跳转 | S:验收进度查询已提交申报并映射acceptanceStatus，历史事件另查；冲正入口只跳源单精确事件，仍须确认写入；导出取已生效URL筛选，不取未提交表单。
+
+===/<repository>/frontend/src/views/outside/===
+Iframe.vue[IU3T]: F:保留Art外部嵌入页适配视图，从iframe路由登记读取链接并显示加载状态，当前原生业务未接入 | R:code:frontend/src/router/core/IframeRouteManager.ts,code:frontend/src/router/core/ComponentLoader.ts | A:IframeView默认页面组件；挂载按route.path读取meta.link；iframe触发load后关闭加载遮罩 | S:URL直取登记meta.link且无sandbox；仅挂载读取，实例内换路由不重取。
+
+===/<repository>/frontend/src/views/records/===
+index.vue[AU8M]: F:为资料、模板、收支、设备、体系文件、合同与人员七类记录提供原生列表、编辑、详情、附件和专用辅助操作 | R:code:frontend/src/api/records.ts,code:frontend/src/api/labos-client.ts,code:frontend/src/composables/useUnsavedChanges.ts,code:src/server.js | A:/records/:module白名单入口；URL筛选、分区和本地分页；新建、版本编辑及移入回收站；附件上传下载与设备摘要；模板在线填写及导入设备；分类CSV导出与详情打印 | S:操作兼顾模块/分区与档案角色范围，服务端仍复核；编辑带读取version，409保留输入。写入未知保留输入和文件并锁离页，核对只读不自动重试。设备生命周期只展示建档及当前两条，不是完整事件历史；通用记录金额数量不套用物资定点尺度。
+
+===/<repository>/frontend/src/views/trash/===
+index.vue[AR7T]: F:提供原生回收站列表和确认后的恢复、彻底删除入口，保留权限、错误与写入未知状态 | R:code:frontend/src/api/native-admin.ts,code:frontend/src/composables/useUnsavedChanges.ts,code:src/server.js | A:GET /api/trash；POST /api/trash/:id/restore；DELETE /api/trash/:id；同时要求回收站和原模块动作权限；真实刷新与成功提示 | S:未知结果锁定后刷新不解除且禁止离页重发；彻底删除涉及附件，HTTP成功不单独证明磁盘文件已清理；前端按钮不是最终授权
+
+===/<repository>/migrations/===
+0003-material-catalog-decouple.sql[PB6T]: F:为物资主数据解耦和历史厂家说明快照添加兼容字段 | R:code:src/migrations.js,code:src/materials.js,code:src/server.js | A:主数据增加remark/origin/merged_into；申报明细与验收增加厂家字段；验收及库存流水增加说明；merged_into引用同表；为name/spec/unit建立普通索引 | S:不自动合并同名物资或改写历史快照；旧权限升级仍由server按原schema_migrations名称执行
+0004-material-maintenance-numbering.sql[PB7T]: F:扩展物资停用、申报撤销及可追溯编号分配的持久化结构 | R:code:src/migrations.js,code:src/materials.js | A:主数据增加active开关；申报增加撤销人/时间/原因并扩展cancelled状态；创建四种kind的编号分配表；按kind/sequence主键及kind/code唯一；初始化MAT/WZ/QC/BL规则与流水 | S:默认状态仅ON CONFLICT忽略，不重置已有规则和流水；应用还按lower查历史编号，期初与补录共用编码空间
+0005-material-lab.sql[PB6T]: F:添加分类实验室字段模式、试剂资料及分层库位结构 | R:code:src/migrations.js,code:src/material-lab.js | A:分类增加general/chemical模式及正版本号；主数据增加CAS/纯度/储存条件/SDS；库位记录父级/启停/版本/创建人时间；父级外键延迟校验；同父lower名称唯一 | S:SQL只阻止直接自引用；多级循环、8层/1000项及已引用库位不可移动等限制由material-lab校验
+0006-material-arrivals.sql[PB7T]: F:为分批到货及送货资料版本建立验收附件追溯结构 | R:code:src/migrations.js,code:src/materials.js | A:到货记录关联申报及正修订号；资料版本按到货/版本唯一；验收增加到货及厂家差异说明；附件可归属资料版本；附件须且仅须关联申报/验收/资料版本之一；摘要为空或64位小写hex并建立关联索引 | S:不推断或回填历史到货批次；旧验收保留NULL到货关联及legacy厂家状态，不能据此视为已核实批次
+
+===/<repository>/scripts/===
+backup-runtime.ps1[OR8S]: F:按明确Compose项目生成或校验PostgreSQL18与运行文件的私有一致备份 | R:code:deploy/docker-compose.yml,code:src/database.js | A:支持Backup/Verify及新目标目录；核对容器标签/镜像/挂载归属；停止原运行的应用和HTTPS但保持数据库；导出custom dump及排除postgres的运行归档；含HTTPS/Compose及可选env并记摘要清单；验archive列表后标完成且finally清理并恢复原服务 | S:Verify校验清单/大小/摘要及pg_restore列表，不执行恢复演练；备份包含密码/证书私钥及可能的env；complete后重启服务仍可能失败，须检查命令结果与服务状态
+check.js[TQ4T]: F:以Node内置语法检查并行检查后端与脚本测试目录中的JavaScript文件 | R:code:package.json | A:递归扫描src/scripts/tests中js后缀；最多4个worker；使用当前Node执行--check；首个失败阻止调度新文件；异常或非零退出传播失败；成功输出通过数 | S:不检查cjs/TypeScript/Vue，也不执行测试或构建前端
+migrate.js[ED7T]: F:通过默认数据库初始化入口执行结构初始化和尚未应用的SQL迁移 | R:code:src/database.js,code:src/migrations.js | A:调用openDatabase；成功报告迁移就绪；finally关闭数据库连接；错误只输出消息并设置退出码1 | S:写入环境指定的真实PostgreSQL，不创建隔离库，也没有预演或回滚选项；未配置合法连接即失败
+package-art-windows.cjs[OV8S]: F:从当前源码和预构建Art资源生成含私有运行时的Windows本地测试安装包 | R:code:deploy/windows-art/labos-art.iss,code:deploy/windows-art/launcher.cjs,code:deploy/windows-art/postgres-utf8.manifest,code:frontend/package.json | A:只在Windows接受构建ID/新输出/ISCC/CRT/mt参数；核对固定Node24.18及PG18.4归档和微软CRT签名；复制源码/dist/许可证并npm ci生产依赖；四个PG程序嵌入UTF8清单；编译前后校验源码摘要；输出未签名EXE/manifest/SHA256SUMS | S:不自动构建frontend/dist，只检查其存在；产物为工作树测试快照，不是正式发布或运行验收；PG归档摘要为下载后计算值，非独立发布校验；四个PG程序变换前后摘要均记录
+package-docker.ps1[OV8S]: F:基于冻结源码ZIP生成amd64或arm64的三镜像离线Docker交付归档 | R:code:scripts/package.ps1,code:deploy/Dockerfile,code:deploy/docker-compose.yml | A:默认两架构并验证输入；先调用ZIP打包后锁定版本缓存；解压并核对依赖元数据摘要；buildx校验应用平台及版本/提交标签；拉取并核实PG18与Caddy2.11.7摘要；保存三镜像tar/元数据/部署文档且拒绝不匹配旧产物 | S:只生成本地归档，不推送或部署；不会将frontend/dist同步至src/public/next，Art资源须在冻结ZIP前另行准备并核对；复用归档时不证明容器运行验收
+package.ps1[OV8S]: F:将允许目录的当前工作树封装为不可覆盖的版本ZIP与摘要来源清单 | R:code:package.json,code:scripts/package-docker.ps1 | A:从package读取版本并独占build.lock；收集后端/脚本/部署/文档/测试/迁移与配置入口；排除运行数据/密钥并拒绝链接路径；排序计算文件及聚合SHA；复制复核并生成依赖安装启动CMD；新建版本ZIP/manifest或验证复用且清理受限暂存目录 | S:不收frontend目录、不构建前端或运行测试；commit只标注HEAD，不能证明源码已提交或工作树干净；同版本来源或归档不一致会拒绝覆盖，须保留后换版本
+ui-audit.js[TQ6M]: F:按UI施工卡静态检查旧前端字号、令牌、宽表转卡片、集中字段标签及样式加载顺序，输出失败与警告 | R:code:docs/UI_施工卡.md,code:src/public/tokens.css,code:src/public/responsive.css,code:src/public/app.js | A:默认审计与--strict目标模式；存量宽表基线1；9项检查汇总，失败退出1 | S:只扫描src/public顶层CSS和JS，不覆盖Art前端；选择器文本匹配不能证明实际渲染、交互或完整无障碍通过
+verify.js[TQ6T]: F:串行执行JavaScript语法与默认UI审计，可追加严格UI目标检查，汇总耗时及失败输出 | R:code:scripts/check.js,code:scripts/ui-audit.js,code:package.json | A:npm run verify或verify:strict；使用当前Node、仓库根及8MiB输出缓冲；任一步非零即失败 | S:本脚本不运行测试、数据库或浏览器；未设置测试库仅提示且不使检查失败，不能据PASS宣称业务回归通过
+
+===/<repository>/src/===
+database.js[PD9M]: F:提供PostgreSQL连接、旧占位SQL编译与查询适配，统一事务上下文、回滚附件清理、表结构读取及序号修复 | R:code:src/schema.js,code:src/migrations.js,code:src/server.js,code:tests/transaction-outcome.test.js | A:openDatabase/compileSql/safeInteger；prepare的get/all/run与exec；transaction/afterRollback；columns/resetSequences/close；连接池10、UTC，整数及numeric均须JS安全整数 | S:不回退SQLite；同库嵌套事务复用连接且不建保存点，写事务统一取得全库advisory锁；COMMIT丢响应后即使ROLLBACK成功也不证明未提交，标记transactionOutcomeUnknown且不清理附件；只有确定回滚才逆序执行清理
+https-config.js[RN7S]: F:校验或自动选择唯一HTTPS主机，生成内部TLS的Caddy反代配置并原子落盘 | R:code:src/init-runtime.js,code:deploy/docker-compose.yml,code:tests/https-config.test.js | A:selectHttpsHost/caddyfileForHost/writeHttpsConfig/prepareHttpsConfig；自动选择排除虚拟接口，优先最低默认路由及私网；内部443转labos:3000，关闭管理及自动跳转 | S:自动选址歧义即失败；写入仅面向Linux root并锚定/proc/self/fd，不可直接在Windows写配置；运行父目录假定可信，拒绝配置目录或目标符号链接
+init-runtime.js[OR8T]: F:在初始化容器中准备运行目录所有权和访问权限，安全创建或复用数据库密码并按需生成HTTPS配置 | R:code:src/https-config.js,code:deploy/docker-compose.yml,code:src/database.js | A:必须root；LABOS_UID/GID正整数且默认1000；固定/var/lib/labos下data/uploads/logs/secrets/postgres目录；密码64位十六进制、0600；设置LABOS_HTTPS_HOST时生成Caddyfile | S:已有PG18的PG_VERSION但密码文件丢失会拒绝，不生成替代秘密；只处理运行目录节点，不递归改PGDATA所有权，postgres父目录仅首次创建设0755；通过NOFOLLOW目录/文件描述符拒绝符号链接
+material-lab.js[DB7S]: F:承载物资分类字段类型、实验室资料与分层库位的领域校验和版本化维护 | R:code:src/materials.js,code:migrations/0005-material-lab.sql,code:tests/material-lab.test.js | A:handle办理分类配置与库位增改删查；fields校验CAS校验位及SDS链接；places计算树路径、继承启用及层级约束；validateBackup核验恢复资料 | S:库存及期初明细按完整路径字符串引用库位；有子级或引用时不可更名、移动、删除，只可停用。维护须ADMIN或MATERIAL及对应权限，改写旧记录须版本和原因
+material-xlsx.js[IB8M]: F:适配物资与期初Excel的安全读取、版本化表头、结构化错误及共享工作簿样式和引用下拉 | R:code:src/materials.js,code:package.json,code:tests/material-xlsx.test.js | A:readOpeningWorkbook及readCatalogWorkbook选择表头合同；validateArchive校验ZIP与XML；readWorkbook返回物理行号及列值；importFailure定位并限制错误明细；workbookSheet生成样式；referenceFeature生成命名范围及列表验证 | S:仅接受5MiB内规范base64的xlsx，最多5000数据行；ZIP至多128项，单项6MiB、总解压12MiB。拒绝宏、外链、实体及公式而非读取缓存值；表头逐列精确匹配，日期须文本，以等号开头的文本仍按文字保留
+materials.js[DB9L]: F:实现新版物资的字典资料、协作申报、分批验收、到货清单、领用、库存流水及单件码，并提供独立备份恢复和Excel交换 | R:code:src/database.js,code:src/schema.js,code:src/material-lab.js,code:src/material-xlsx.js,code:src/server.js,code:tests/materials.test.js,code:tests/material-attachment-outcome.test.js | A:dispatch编排物资API；idempotent处理带请求键的办理；receiveBatch及receiptAction记录验收、拒收、结案及冲正；issueAction及addMovement执行领用和单件记账；backup及restore备份恢复；exportWorkbook输出Excel | S:数量以千分、金额以分的安全整数记账，库存汇总流水；验收校验单据及明细读取版本，批量验收整批原子提交，拒收不冲减申报剩余。验收发放须MATERIAL及权限，ADMIN不自动代办；同操作者幂等键异内容报409。首次正向验收入库永久关闭期初，补录不重开；恢复仅空库且同名账号须预建。提交结果不明保留附件，确知回滚才清理
+migrations.js[PD8T]: F:发现并顺序执行尚未登记的SQL迁移文件，以逐文件事务同步记录迁移标记 | R:code:src/database.js,code:src/schema.js,code:tests/migrations.test.js | A:applyMigrations检查四位版本文件名及重复版本；每文件事务内查重、执行SQL并登记；返回本次应用文件名；失败包装文件名及数据库错误原因 | S:依赖已有schema_migrations表，按完整文件名而非内容摘要判重，改写已登记文件不会重跑。失败只回滚本文件，前序已提交迁移保留；并发串行依赖db.transaction的数据库锁，本模块不另加锁
+schema.js[PD8M]: F:声明PostgreSQL基础结构、SQLite兼容查询函数、质量现行版触发器及受管表和自增序列表 | R:code:src/database.js,code:src/migrations.js,code:migrations/0006-material-arrivals.sql,code:tests/migrations.test.js | A:SCHEMA创建基础关系、约束与初始状态；TABLES限制列元数据探查范围；ID_TABLES驱动自增序列重置；labos_quality_current撤销同标题同板块其他现行版本；labos_date按UTC解析日期 | S:基础SCHEMA不等于最终库结构，后续迁移补齐新版物资字段和表。历史JSON快照保留TEXT字节，不应改为JSONB重写；printing系列表仅保留历史备份，不能据此恢复在线打印任务API
+server.js[EG9M]: F:启动PostgreSQL支持的HTTP服务，编排认证授权、通用台账附件和备份恢复，接入物资API并服务Art及旧静态资源 | R:code:src/database.js,code:src/materials.js,code:src/public/csv.js,code:src/schema.js | A:main、/api/auth/*、/api/records及files/trash、/api/permissions及users/ui-config、/api/export及backup/restore/audit、静态资源HTTP入口 | S:写请求及通用备份提交后才发JSON；提交不明撤回待发会话cookie并503 uncertain、保留附件，勿盲重试。根路径优先Art构建、缺失回落旧页，非删除旧源码。首次设置仅当users为空，须JSON且所带Origin为HTTP(S)同host；旧明文密码登录成功升级scrypt。未设LABOS_SEED_DEMO=0且records为空会播种。模块权限仍是板块授权前提，ADMIN始终通配。通用恢复追加记录，旧物资只读且不入库存，不能导入新版物资备份
+
+===/<repository>/src/public/===
+app.js[AU7M]: F:编排保留的旧前端登录、导航、通用台账编辑详情与附件，派发各业务页渲染 | R:code:src/public/index.html,code:src/public/workspace.js,code:src/server.js | A:start、enter、go/load、call、openEditor/show/del、labelTable/applyPermissions | S:旧物资编辑入口禁用；写请求断网或非JSON视为结果不明并锁住表单或附件；409保留输入不自动重放；列表及详情用递增票据抑制迟到回写
+archive.js[AU5T]: F:渲染保留的旧资料档案分区列表、角色范围字段及目录导出，复用通用编辑和详情 | R:code:src/public/app.js,code:src/public/csv.js,code:src/server.js | A:renderArchives、archiveType、ARCHIVE_FOLDERS | S:未配置角色范围按ADMIN处理；前端只筛已获准返回的数据，实际可见性仍由后端角色范围、模块及板块权限共同限制
+asset.css[FU3T]: F:定义保留旧资产页的概览、阶段导航、工具栏、时间线及附件布局，提供窄屏网格调整 | R:code:src/public/asset.js | A:.asset-head、.asset-cards、.asset-flow、.asset-toolbar、.asset-timeline、.asset-files | S:-
+asset.js[AU6T]: F:渲染保留旧设备阶段台账、校准提醒、附件计数及详情，支持模板导入与设备CSV导出 | R:code:src/public/app.js,code:src/public/asset.css,code:src/public/csv.js,code:src/server.js | A:renderAssets、showAsset、exportAssets、ASSET_STAGES | S:生命周期仅由建档和当前阶段合成两行，非完整历史；模板导入每次新建资产不查重；附件计数逐条请求并忽略失败项
+audit.js[AU5T]: F:渲染保留旧审计日志的实体筛选、CSV导出、单条删除及范围清空操作 | R:code:src/public/app.js,code:src/public/csv.js,code:src/server.js | A:renderAudit、deleteAudit、AUDIT_MODULES | S:列表最多500条；清空删除当前实体范围的全量匹配日志，并非仅已加载行；日志删除不会再生成一条审计
+contract.js[AU5T]: F:渲染保留旧委托单位及合同分类台账、定类新建入口、通用记录操作与CSV清单导出 | R:code:src/public/app.js,code:src/public/csv.js,code:src/server.js | A:renderContracts、openContractEditor、exportContracts | S:委托单位和合同只是contracts模块的类别；关联项目与结算信息为扩展字段，不是独立合同流程或外键实体
+csv.js[CG6T]: F:为浏览器及服务器CSV导出统一标量转义、双引号包围和危险公式前缀保护 | R:code:src/public/app.js,code:src/server.js | A:Csv.cell、module.exports | S:仅给非number值的危险开头加制表符，数值负数及字面单引号保持；此保护依赖目标表格软件，不等于通用公式禁用
+datahub.js[AU7T]: F:提供保留旧导出备份页，分开办理通用台账和新版物资的下载恢复，并注入通用日期筛选 | R:code:src/public/app.js,code:src/server.js,code:src/materials.js | A:renderDataHub、hubDownload、restoreBackup、materialBackupDownload、restoreMaterialBackup、setupDateFilters | S:通用恢复追加记录且不恢复审计；物资恢复只允许空业务库一次并映射同名用户，另需金额权限；两类JSON不能互换，也非完整灾备
+index.html[EU5T]: F:保留旧前端HTML入口，声明登录初始化、通用编辑详情和附件对话框，顺序装载旧页资源 | R:code:src/public/app.js,code:src/public/workspace.js,code:src/server.js | A:#app、#login、#editor、#detail、start() | S:经典脚本共享全局且依赖顺序，Csv须早于导出调用方，start最后运行；根路由仅在Art构建缺失时回落此页，文件仍可直接访问
+material-acceptance.js[AB7S]: F:为保留的旧物资页编排按申报单分批验收、送货资料及离开保护 | R:code:src/public/material.js,code:src/materials.js,code:src/public/workspace.js | A:按单据明细保存内存草稿；分页筛选并按需选单；渲染八列与厂家差异扩展；校验数量金额及身份快照；批量验收保留原正文和幂等键；分开维护到货资料版本与历史事件 | S:初次选单会勾选有剩余行；验收及资料上传结果未知时保留原键原正文重试，成功后补读失败不再写入
+material-labels.js[AU6M]: F:为旧物资页设计物理尺寸标签模板并打印已有单件码或批次码 | R:code:src/public/material.js,code:src/public/material-scan.js | A:兼容旧模板并保存到浏览器；校验尺寸旋转偏移与二维码边界；拖动及键盘调整元素；导入导出模板JSON；限制唯一编码数并检查文本溢出；同步开打印窗口且取消后清理URL | S:模板只存当前来源localStorage，不写服务端；旋转只转内容不换纸宽高；浏览器打印或PDF不证明实体输出
+material-original.css[FU4T]: F:定义固定申报原单的屏幕核对布局及A4横向纸单排版 | R:code:src/public/material-original.js,code:src/public/tokens.css | A:布局标题及二维码；固定十列表格并允许长文折行；手机放宽列布局；打印隐藏工具栏并重复表头；避免行跨页 | S:原单独立打印窗口还加载tokens.css；勿把全站屏幕覆盖带入纸单
+material-original.js[AU6T]: F:为旧页面读取固定申报修订快照，提供原单核对、二维码打印和Excel下载 | R:code:src/materials.js,code:src/public/material.js,code:src/public/material-scan.js,code:src/public/material-original.css | A:解析确切原单hash与正整数版本；读取并验证快照身份；构建只读十列表格与手写空栏；筛除不安全查看来源；等二维码及样式就绪后打印；登录后续开并清理过期异步结果 | S:省略版本时先查当前修订再固定；之后不会随验收进度变动，显式查看最新版才换版本；打印链接拒绝内网和环回来源
+material-scan.css[FU4T]: F:为旧扫码弹窗布置相机预览、图片选择、手输及识别状态 | R:code:src/public/material-scan.js | A:限定弹窗宽高与滚动；预览视频等比展示；工具和文件控件可换行；隐藏停用视频；定义焦点及窄屏触控尺寸 | S:-
+material-scan.js[IH6M]: F:以自托管ZXing WASM为旧页面提供相机图片扫码及二维码生成 | R:code:src/public/material.js,code:src/public/material-labels.js,code:src/server.js | A:缓存并在失败后重载引擎；支持常用一二维条码；限频缩放解码视频帧；限制图片大小并本地识别；拒绝多码歧义与过长结果；关闭时停止轨道计时器并恢复焦点 | S:摄像头须安全上下文；权限请求先于解码器等待，隐藏或切页须停轨；图片和视频帧仅本地识别，不上传
+material.css[FU5M]: F:提供旧物资工作流的表格表单、标签编辑器与按单验收响应式样式 | R:code:src/public/material.js,code:src/public/material-acceptance.js,code:src/public/material-labels.js | A:定义工作流控件及状态；支持主数据和逐件库存详情；限制错误区与长文溢出；按明确表类分配列宽；内嵌短行表单；尾段覆盖为按需选单及八列验收布局 | S:前段固定双栏及列宽已被尾段覆盖；验收在1100px及以下改同表格DOM卡片，不能按早期规则判断最终布局
+material.js[AB7L]: F:编排保留的旧物资前端业务页、版本化表单及库存追溯入口 | R:code:src/materials.js,code:src/public/material-acceptance.js,code:src/public/workspace.js,code:src/public/material-original.js | A:加载能力及字典并保留分区筛选上下文；办理申报修订与期初补录；管理主数据库位编号及实验室字段；查看批次流水并申请发放领用；连接扫码标签原单附件及导出；冲突保留输入并按版本重读 | S:有Art构建时根路由走next；未知幂等写入只重放原请求，非幂等写入禁再存；已成功但刷新失败不能重发
+module-workspace.css[FU5M]: F:将旧业务模块统一为紧凑记录工作区并分层导航、筛选与行操作 | R:code:src/public/index.html,code:src/public/material.js,code:src/public/workspace.css | A:收束档案质量设备合同及管理页工具条；隐藏重复标题但保留可访问内容；布置图标菜单与高级筛选；明确物资列宽和基础设置布局；折叠长文并提供完整读取；手机扩大触控尺寸 | S:本文件后载于workspace.css，常规覆盖限屏幕；打印单独显示mw-text-print，不能移除隐藏原文或用屏幕截断代替纸单
+permission.js[AI7T]: F:实现保留旧管理页的账号导入导出、角色授权、导航及工作台配置、回收站恢复清理 | R:code:src/public/app.js,code:src/public/datahub.js,code:src/server.js | A:renderManagement、renderTrash、userImportRows、showRolePermission、renderNavSettings、renderDashboardSettings | S:账号CSV保留物理行列，最多200行及5MiB，整份校验后提交；中文角色名兼容代码，已有账号空密码保留；前端隐藏不是授权，ADMIN实际始终通配
+quality.js[AU6T]: F:渲染保留旧体系文件分板块台账、版本标记和定板块新建入口，复用编辑详情及目录导出 | R:code:src/public/app.js,code:src/public/csv.js,code:src/server.js,code:src/schema.js | A:renderQuality、openQualityEditor、exportQuality、qualitySection | S:当前显示只作标记，不隐藏其他版本；同名同板块有效当前行由数据库触发器降为否并递增version，不能沿用旧版本号覆盖
+responsive.css[FU5S]: F:为旧主框架和业务表格补充桌面窄屏、平板与手机排版 | R:code:src/public/index.html,code:src/public/app.js,code:src/public/workspace.css | A:平板收缩为图标侧栏；手机切换抽屉与遮罩；表格同DOM改为带字段名卡片；小屏简化网格并扩大触控；限制横向溢出；保留库存卡片字段顺序及打印隐藏导航 | S:手机字段名由app的labelTable写入data-label；后载workspace及原单样式仍会覆盖，不能把本文件当最终级联
+styles.css[FU4T]: F:提供旧主框架及通用控件表格弹窗的基础样式和颜色变量 | R:code:src/public/index.html,code:src/public/tokens.css | A:定义侧栏页头及模块入口；布局记录表格表单；提供详情附件和通知；补充长文本与容器收缩；定义早期响应式及打印基线 | S:首行压缩基线按施工卡保留；最终屏幕外观还由后载样式覆盖
+tokens.css[FU5T]: F:为旧界面桥接语义颜色字阶间距及统一控件表格状态表现 | R:code:src/public/styles.css,code:src/public/workspace.js,code:src/public/index.html | A:映射基础颜色为语义变量；声明固定字阶行高间距圆角；统一表头正文数字与辅助文；定义键盘焦点；高亮勾选行和说明条；按data-tone映射状态颜色 | S:颜色别名依赖styles.css的基础变量；加载在扫码样式之后、responsive与workspace之前，并非最终覆盖层
+workspace.css[FU5S]: F:为旧页面提供记录表分页、全局身份栏及分层子工作区布局 | R:code:src/public/workspace.js,code:src/public/index.html,code:src/public/material.css | A:固定页头与紧凑记录区；样式化分页及每页数量；区分可滚动正文与固定操作栏；适配手机同DOM表卡；约束物资短表单与档案详情；打印恢复隐藏行和滚动内容 | S:子页顶部依赖Workspace写入的--ws-header-bottom；尾段覆盖使子页位于全局页头下且不重复账号，不能沿用前段全屏规则
+workspace.js[CU6S]: F:为旧模块提供子工作区栈、未保存保护、表格分页及状态图标辅助 | R:code:src/public/app.js,code:src/public/material.js,code:src/public/workspace.css | A:快照表单字段并标记清洁态；阻止忙碌未知结果及未确认放弃；维护子页层级与焦点恢复；按视口或固定页长分页；补充状态色及静态Lucide图标；统一Escape和离页保护 | S:show用非模态dialog.show，仅内容页和下层子页inert；全局导航账号仍可点但须走guardLeave；打印恢复分页隐藏行

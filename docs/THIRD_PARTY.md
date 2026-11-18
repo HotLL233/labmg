@@ -1,5 +1,26 @@
 # 第三方组件与许可
 
+## Windows Art本地测试安装包（2026-11-13）
+
+独立Windows x64测试包额外携带Node.js 24.18.0、PostgreSQL 18.4 Windows二进制及应用本地Visual C++ x64 CRT，不改变根项目四个运行依赖。Node归档核对官方SHASUMS256；PG来自EDB官方HTTPS，记录计算摘要而不声称该摘要是独立发布的上游校验和。CRT来源为本机官方Visual Studio 2022可再发行目录，组包验证Microsoft数字签名。精确来源、摘要和DLL清单写入每份包的manifest。
+
+安装目录`licenses/`保留Node原始LICENSE、PG的server_license和commandlinetools第三方许可、Visual Studio再发行说明，以及Art MIT和其固定锁文件对应的依赖许可。安装器本身未签名；它是隔离本地测试包，不是正式签名生产发行。构建入口为`scripts/package-art-windows.cjs`，不复用或携带已有应用的数据库、账号及配置。
+
+为支持中文Windows用户名、安装与数据路径，仅在打包副本的`initdb.exe`、`postgres.exe`、`pg_ctl.exe`、`psql.exe`内，由Microsoft SDK Manifest Tool嵌入`deploy/windows-art/postgres-utf8.manifest`，设置Windows `activeCodePage=UTF-8`。上游下载归档保持原字节；这四份程序已发生资源变换，不称为官方原字节二进制。安装包清单记录工具与进程清单SHA256、每份程序变换前后的SHA256，许可目录保留进程清单。安装器强制最低Windows 10 1903（18362），亦支持Windows 11 x64；不依赖8.3短文件名、全局系统编码设置或删除中文路径。
+
+## 独立Art迁移前端（未发布）
+
+`frontend/`固定导入Gitee Art Design Pro的
+`6b6d781a63eb51782841ac9c29c2bb42a23911f2`，2026-11-02核实并同步官方GitHub
+main `f3aaf58eec1a0e988f162352c33862327a484f95`的侧栏修复，来源固定在
+`frontend/upstream.json`。原导入历史保留，上游MIT许可全文保留在
+[`frontend/LICENSE`](../frontend/LICENSE)，来源和修改边界见
+[`frontend/UPSTREAM.md`](../frontend/UPSTREAM.md)。其依赖使用独立
+`frontend/pnpm-lock.yaml`，与下列原服务端4直接依赖及传递清单分开。
+这不表示模板的全部示例已接入，或新前端已完成正式发行许可／安全审计。
+
+## 原运行环境
+
 本清单对应 0.6.0 的 `package-lock.json`。版本及下载完整性以锁文件为准；安装包内的第三方文件保持原样，本项目没有复制上游业务代码。完整许可正文保留在 [licenses/](licenses/)，源码包包含该目录，Docker 镜像也应包含本文件与该目录。第三方组件的许可不等于对本项目作相同许可授权。
 
 ## npm 依赖

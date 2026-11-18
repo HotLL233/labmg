@@ -1,5 +1,25 @@
 # 开发与版本管理
 
+> 2026-11-14补充验收：产品源码与66份dist保持下述444项基线，仅增强两份浏览器测试并新增独立双库物资恢复测试。最终真实PG+Edge串行3/3通过（不是新一轮整仓全量），冻结405输入一致，普通/严格verify及UI9/0/0通过。危险动作与恢复证据见UI_ART_NATIVE_CAPABILITIES.md第8节和artifacts/cache/art-native-followup-20261114/verification.json；现有预览只读复核后保留，不重建/重置数据，无新打包/发布/NAS操作。
+
+> 2026-11-14 Art原生全功能前端本地验收完成：按施工卡21实施，旧只读/旧界面办理限制由本次授权替代，历史记录不删除。逐模块按钮与入口、已验/待验及冻结证据见UI_ART_NATIVE_CAPABILITIES.md第7节。最终独立PG+Edge完整串行444项/441通过/0失败取消/3 Docker条件跳过，类型/构建、普通/严格verify及UI审计通过。仍为0.14.10候选，不换后端/数据库/依赖，未打包发布或部署NAS；旧layout3包不包含本轮迁移，实体硬件等未验边界不能沿用旧结果。
+
+当前原生空白测试预览：`http://127.0.0.1:3012/next/`，同源API3013、专用PG63232，全部仅回环。独立新库、`LABOS_SEED_DEMO=0`、首次自行设置admin密码；不读取或覆盖NAS/日常数据。归属记录`artifacts/cache/art-native-20261114/preview-20261114_182832_7d8115e2/processes.json`；停止使用`pwsh -NoProfile -File C:/labmg/artifacts/cache/art-native-20261114/stop-preview.ps1`，核对PID/完整命令/路径/创建时间后仅停本预览，保留数据库及PG。该目录`start-preview.ps1`每次创建新空库，不是恢复已有测试数据的入口；采用生产Vite preview避免dev自动声明重写。已实际start/stop/start，初次核对33表、28个非配置表为空；最终预览只读检查另见能力矩阵。
+
+> 2026-11-13 Art布局与Windows本地测试版：用户授权后按施工卡20实施单一账户栏、渐进查询、生效条件、完整空态与分组详情，业务0.14.10候选和只读迁移矩阵不变。独立构建入口`node scripts/package-art-windows.cjs --build-id <新编号>`；自带Node／PG及CRT，每用户安装、仅回环、禁示例、admin首次设密，卸载保留独立测试数据。新包Win10 1903+/Win11 x64，四份PG程序仅包内嵌入UTF-8 manifest并记录变换来源，不改官方归档、正式发行脚本或旧包。最终UI专项20/20、layout3中文路径真实安装105/105（41图），最终完整串行369项／366通过／0失败／3 Docker条件跳过通过；406输入摘要前后一致，同轮Art浏览器110检查／18图另作嵌套证据不累加。普通verify4.7s、strict4.8s及显式UI9/0/0通过。安装包、来源摘要、证据和限制见MEMORY顶部及布局方案第12节，用户说明随包README.zh-CN.txt。下方旧预览端口、原型与群晖包属于各自阶段，不能当作新布局部署证明；新预览状态收尾另记。
+
+2026-11-13历史预览（本轮保留原进程，当前原生测试入口见上方）：`http://127.0.0.1:3006/next/`，同源API3007、专用PG63232，全部仅回环；首次自行设置admin密码，无预设账号密码或示例数据。归属记录`artifacts/cache/art-ui-win-20261113/preview-20261113_175345_c880bea6/processes.json`；停止使用`pwsh -NoProfile -File C:/labmg/artifacts/cache/art-ui-win-20261113/stop-preview.ps1`，按PID／完整命令／路径／创建时间核验，只停止该轮API与Vite、保留数据库和PG。同目录start-preview.ps1每次新建空库，运行中拒绝重复启动，不是恢复已有数据的入口；安装包的开始菜单启动则恢复所选测试数据。辅助脚本修正PS7.7 JSON日期类型及UTC／Local比较，实际start／stop／start通过，失败日志和旧库保留；只改忽略cache，不改变产品或包。
+
+> 2026-11-13群晖二开测试包：独立交付artifacts/packages/labos-art-test-20261113/，不改原发行脚本、0.14.10候选或旧资产。产品HTTP新增精确`/next`／`/next/`入口，预编译Art仅进入测试快照。测试tag及3102／8545、新runtime／https、seed=0；不复用生产.env或业务库，不升级NAS。6文件专项16/16、最终TAR解出应用的Windows HTTP31检查、双架构归档2060断言与两ZIP逐文件摘要通过；无Linux引擎，尚未docker load／容器／群晖／ARM64运行验收。范围见MEMORY顶部和UI_ART_MIGRATION本次记录。
+
+> 2026-11-02官方基线与二期：frontend已核实官方main f3aaf58及最新稳定v3.0.2，移除遗留Mock／假通知聊天／示例入口，新增真实申报、整单验收待办、领用查询及只读详情。写入与其他业务继续由旧UI办理。仅后端增加LABOS_SEED_DEMO=0禁止新库自动插入示例，默认行为及已有数据不变；本轮新预览库的7条自动示例经过空账号及精确记录核对后移除。
+
+> 本轮预览为127.0.0.1:3009/next/、API3010、独立labos_art2_preview；官方原版127.0.0.2:3008，外部Mock只用演示账号。专用PG18.4仅57690。启动／按身份停止脚本与private配置在artifacts/cache/art-official-20261102/，不清一期库／日常库／NAS。当前服务保留运行，二开首次自行初始化管理员，没有预设密码。最终5文件专项15/15、含真实Edge82检查／15PNG，类型／构建及普通verify3.5s／strict3.9s通过；不是整站全量套件或全功能迁移完成。源码版本、依赖锁、迁移、发布及NAS保持，详见UI_ART_MIGRATION。
+
+> 2026-11-01用户批准Art迁移一期，独立feature/art-ui-migration，源码在frontend/，仅新目录允许Vue／Element Plus和独立锁文件／构建。旧UI、后端、四依赖、0.14.10及0006/schema8保持。已接真实会话／导航、物资查询与库存只读详情；申报验收领用写入仍走旧界面，正式发布链尚未接入新静态产物。完整39文件358项／355通过／0失败取消／3 Docker条件跳过，400份受控摘要前后相同、五份Edge均执行；后续仅定域对齐／触控／名称高度CSS及截图几何断言补修，再次类型／构建与74检查／12图通过，不冒称补修后重跑358项。最终证据art-ui-migration/verification.json，PG临时库remaining0；旧下段349为迁移前历史范围。
+
+> 新前端使用npm --prefix frontend run dev，127.0.0.1:3006/next/，代理至原隔离合成API3003；旧页面和会话同源。只停新预览可在pwsh运行./artifacts/cache/art-ui-migration/stop-preview.ps1，脚本核验进程，不停止旧3003或PG，不删除数据。不同localhost端口Cookie共享；本轮没有NAS或日常库操作，旧发布与历史说明保留。
+
 > 2026-11-01候选0.14.10本机验收完成：最终37文件串行349项／348通过／0失败取消／1 Docker条件跳过，四份Edge均实跑，102份受控输入摘要前后相同。最新范围与证据见UI_ART_MALL_ADOPTION_PLAN第10节及ui-material-20261101/local-final-verification.json。当前仍是开发候选，未创建发布tag／Release、源码ZIP、镜像TAR或升级NAS；正式部署继续使用0.14.9公开包。最终普通／严格verify分别PASS4.6s／4.9s，静态检查本身不跑测试。
 
 > 本轮预览由npm run dev运行localhost:3003，使用新专用PG18.4的60884端口、独立labos_ui_material_preview库及ui-material-20261101/preview-runtime；账号凭据仅在忽略的private配置，不写文档。应用保持原开发监听方式，不应暴露公网；不同localhost端口Cookie共享，建议独立会话。结束时先在pwsh7运行`./artifacts/cache/ui-material-20261101/stop-preview.ps1`，再运行同目录`stop-postgres.ps1`，两者核验身份，只停止本轮服务，不删除数据。当前保留预览和PG，未执行停止链。

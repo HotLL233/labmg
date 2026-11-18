@@ -12,3 +12,9 @@
 !.env.example
 *.log
 /.workbuddy/
+/frontend/node_modules/
+/frontend/dist/
+
+# AOCI agent host integration (machine-bound; do not commit)
+.codex/config.toml
+.codex/config.toml.backup.*
