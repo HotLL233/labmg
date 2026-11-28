@@ -1,0 +1,87 @@
+name: labos-wz
+services:
+  postgres:
+    image: postgres:18-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${LABOS_DB_NAME:-labos_wz}
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: ${LABOS_POSTGRES_PASSWORD:?run scripts/init_env.py}
+      LABOS_DB_USER: ${LABOS_DB_USER:-labos_app}
+      LABOS_DB_PASSWORD: ${LABOS_DB_PASSWORD:?run scripts/init_env.py}
+    command: ["postgres", "-c", "shared_buffers=512MB", "-c", "work_mem=4MB", "-c", "max_connections=30"]
+    volumes:
+      - postgres-data:/var/lib/postgresql
+      - ./sql:/opt/labos/sql:ro
+      - ./deploy/postgres-init.sh:/docker-entrypoint-initdb.d/010-labos.sh:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U postgres -d $$POSTGRES_DB"]
+      interval: 10s
+      timeout: 3s
+      retries: 12
+  migrate:
+    image: postgres:18-alpine
+    entrypoint: ["sh", "/opt/labos/postgres-migrate.sh"]
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      PGHOST: postgres
+      PGDATABASE: ${LABOS_DB_NAME:-labos_wz}
+      PGUSER: postgres
+      PGPASSWORD: ${LABOS_POSTGRES_PASSWORD:?run scripts/init_env.py}
+      LABOS_DB_USER: ${LABOS_DB_USER:-labos_app}
+    volumes:
+      - ./sql:/opt/labos/sql:ro
+      - ./deploy/postgres-migrate.sh:/opt/labos/postgres-migrate.sh:ro
+  redis:
+    image: redis:8-alpine
+    restart: unless-stopped
+    environment:
+      LABOS_REDIS_PASSWORD: ${LABOS_REDIS_PASSWORD:?run scripts/init_env.py}
+    command: ["sh", "-c", "exec redis-server --save '' --appendonly no --maxmemory 128mb --maxmemory-policy noeviction --requirepass \"$$LABOS_REDIS_PASSWORD\""]
+    healthcheck:
+      test: ["CMD-SHELL", "REDISCLI_AUTH=\"$$LABOS_REDIS_PASSWORD\" redis-cli ping | grep PONG"]
+      interval: 10s
+      timeout: 3s
+      retries: 12
+  backend:
+    build: ./backend
+    restart: unless-stopped
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+      redis:
+        condition: service_healthy
+    environment:
+      LABOS_DB_URL: jdbc:postgresql://postgres:5432/${LABOS_DB_NAME:-labos_wz}
+      LABOS_DB_USER: ${LABOS_DB_USER:-labos_app}
+      LABOS_DB_PASSWORD: ${LABOS_DB_PASSWORD:?run scripts/init_env.py}
+      LABOS_REDIS_HOST: redis
+      LABOS_REDIS_PASSWORD: ${LABOS_REDIS_PASSWORD:?run scripts/init_env.py}
+      LABOS_TOKEN_SECRET: ${LABOS_TOKEN_SECRET:?run scripts/init_env.py}
+      LABOS_MATERIAL_EXPENSES_TOKEN_SHA256: ${LABOS_MATERIAL_EXPENSES_TOKEN_SHA256:-}
+      LABOS_MATERIAL_EXPENSES_FIRST_MONTH: ${LABOS_MATERIAL_EXPENSES_FIRST_MONTH:-}
+      LABOS_ADMIN_PASSWORD: ${LABOS_ADMIN_PASSWORD:?run scripts/init_env.py}
+      LABOS_UPLOAD_PATH: /app/runtime/uploads
+      LABOS_PUBLIC_BASE_URL: ${LABOS_PUBLIC_BASE_URL:-}
+      LABOS_LOG_PATH: /app/runtime/logs
+      JAVA_TOOL_OPTIONS: -Xms256m -Xmx1g
+    volumes:
+      - uploads:/app/runtime/uploads
+      - logs:/app/runtime/logs
+  web:
+    build:
+      context: .
+      dockerfile: web/Dockerfile
+    restart: unless-stopped
+    depends_on:
+      - backend
+    environment:
+      LABOS_PUBLIC_BASE_URL: ${LABOS_PUBLIC_BASE_URL:-}
+    ports:
+      - "${LABOS_BIND_ADDRESS:-127.0.0.1}:${LABOS_HTTP_PORT:-8188}:80"
+volumes:
+  postgres-data:
+  uploads:
+  logs:

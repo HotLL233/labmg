@@ -1,0 +1,36 @@
+package com.ruoyi.lab.service;
+import static org.junit.jupiter.api.Assertions.*;
+import java.util.*;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
+import com.alibaba.druid.pool.DruidDataSource;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.jdbc.datasource.DataSourceTransactionManager;
+import org.springframework.transaction.TransactionDefinition;
+import org.springframework.transaction.support.TransactionTemplate;
+
+/** Guest claim, normal return and exception resolution are exercised only in a rolled-back isolated transaction. */
+@EnabledIfEnvironmentVariable(named="LABOS_COST_REPLAY_ISOLATED",matches="1")
+class BorrowGuestIncidentIntegrationTest {
+ @Test void guestRequestsFollowPhysicalBorrowedQuantity() throws Exception {
+  String url=System.getenv("LABOS_COST_REPLAY_JDBC"),password=System.getenv("LABOS_COST_REPLAY_PASSWORD"),raw=System.getenv("LABOS_GUEST_INCIDENT_ISSUE"),claim=System.getenv("LABOS_GUEST_INCIDENT_CLAIM");assertNotNull(url);assertTrue(url.matches("jdbc:postgresql://127\\.0\\.0\\.1:[0-9]{4,5}/labos"));int port=Integer.parseInt(url.substring(url.lastIndexOf(':')+1,url.lastIndexOf('/')));assertFalse(Set.of(5432,55432,6379,56379,8088,18080).contains(port));assertNotNull(password);assertTrue(raw!=null&&raw.matches("[1-9][0-9]*"));assertNotNull(claim);UUID.fromString(claim);long issue=Long.parseLong(raw);
+  var user=new com.ruoyi.common.core.domain.entity.SysUser();user.setNickName("隔离管理员");var principal=new com.ruoyi.common.core.domain.model.LoginUser(1L,100L,user,Set.of("*:*:*"));org.springframework.security.core.context.SecurityContextHolder.getContext().setAuthentication(new org.springframework.security.authentication.UsernamePasswordAuthenticationToken(principal,null,List.of()));
+  try(var ds=new DruidDataSource()){ds.setUrl(url);ds.setUsername("labos_app");ds.setPassword(password);ds.setFilters("wall");var db=new JdbcTemplate(ds);var tx=new TransactionTemplate(new DataSourceTransactionManager(ds));tx.setIsolationLevel(TransactionDefinition.ISOLATION_REPEATABLE_READ);
+   tx.executeWithoutResult(status->{var perms=org.mockito.Mockito.mock(com.ruoyi.framework.web.service.PermissionService.class);org.mockito.Mockito.when(perms.hasPermi(org.mockito.ArgumentMatchers.anyString())).thenReturn(true);org.mockito.Mockito.when(perms.hasRole("MATERIAL")).thenReturn(true);var p=new MaterialPosting(db,perms,new MaterialService(db));var adjustments=new MaterialAdjustmentService(p);var incidents=new BorrowIncidentTransaction(p,new BorrowIncidentBaselineStore(p),new BorrowIncidentJournalStore(p),adjustments);var issues=new MaterialIssueService(p,adjustments,incidents);var guests=new MaterialGuestBorrowService(p,issues);
+    long version=Objects.requireNonNull(db.queryForObject("SELECT version FROM lab_issue WHERE id=?",Long.class,issue));var claimBody=RecordService.JSON.createObjectNode();claimBody.put("claim",claim);var initial=guests.claimStatus(claimBody);assertEquals(2000L,((Number)initial.get("borrowedQtyM")).longValue());assertEquals(2000L,((Number)initial.get("returnRequestedM")).longValue());assertFalse(initial.containsKey("issueId"));
+    var damage=RecordService.JSON.createObjectNode();damage.put("version",version);damage.put("kind","damage");damage.put("quantity","1");damage.put("reason","游客物品损坏");damage.putArray("unitCodes");damage.put("requestIdempotencyKey",UUID.randomUUID().toString());var reported=incidents.report(issue,damage);long report=((Number)reported.get("eventId")).longValue();var after=guests.claimStatus(claimBody);assertEquals(1000L,((Number)after.get("borrowedQtyM")).longValue());assertEquals(1000L,((Number)after.get("damagedQtyM")).longValue());assertEquals(1000L,((Number)after.get("returnRequestedM")).longValue());
+    var offline=new BorrowIncidentJournalStore(p).financialSnapshotLocked(issue);var candidate=new MaterialBackupService(p,new MaterialDictionaryService(db,perms));var states=candidate.validateIncidentCandidate(offline);
+    var forged=offline.deepCopy();((tools.jackson.databind.node.ObjectNode)forged.path("lab_guest_borrow").get(0)).put("return_requested_m",2000);assertThrows(com.ruoyi.common.exception.ServiceException.class,()->BorrowIncidentBackupValidator.verifyGuestPhysical(forged,states));
+    var tooMuch=RecordService.JSON.createObjectNode();tooMuch.put("claim",claim);tooMuch.put("quantity","2");assertThrows(com.ruoyi.common.exception.ServiceException.class,()->guests.requestReturn(tooMuch));
+    Object point=status.createSavepoint();try{
+     var returned=RecordService.JSON.createObjectNode();returned.put("version",version+1);returned.put("quantity","1");returned.put("requestIdempotencyKey",UUID.randomUUID().toString());issues.returnBorrow(issue,returned);var physical=guests.claimStatus(claimBody);assertEquals("issued",physical.get("status"));assertEquals(0L,((Number)physical.get("borrowedQtyM")).longValue());assertEquals(1000L,((Number)physical.get("damagedQtyM")).longValue());assertNull(physical.get("returnRequestedM"));
+     var repair=RecordService.JSON.createObjectNode();repair.put("version",version+2);repair.put("kind","repair");repair.put("quantity","1");repair.put("reason","维修完成");repair.put("date","2026-11-20");repair.putArray("unitCodes");repair.put("requestIdempotencyKey",UUID.randomUUID().toString());incidents.resolve(issue,report,repair);var done=guests.claimStatus(claimBody);assertEquals("returned",done.get("status"));assertEquals(0L,((Number)done.get("borrowedQtyM")).longValue());
+    }finally{status.rollbackToSavepoint(point);status.releaseSavepoint(point);}
+    Object lostPoint=status.createSavepoint();try{
+     var writeoff=RecordService.JSON.createObjectNode();writeoff.put("version",version+1);writeoff.put("kind","writeoff");writeoff.put("quantity","1");writeoff.put("reason","无法维修");writeoff.putArray("unitCodes");writeoff.put("requestIdempotencyKey",UUID.randomUUID().toString());var written=incidents.resolve(issue,report,writeoff);
+     var returned=RecordService.JSON.createObjectNode();returned.put("version",version+2);returned.put("quantity","1");returned.put("requestIdempotencyKey",UUID.randomUUID().toString());issues.returnBorrow(issue,returned);var lost=guests.claimStatus(claimBody);assertEquals("issued",lost.get("status"));assertEquals(0L,((Number)lost.get("borrowedQtyM")).longValue());assertEquals(1000L,((Number)lost.get("lostQtyM")).longValue());assertNull(lost.get("returnRequestedM"));
+     var found=RecordService.JSON.createObjectNode();found.put("version",version+3);found.put("kind","found");found.put("quantity","1");found.put("reason","核实找回");found.put("date","2026-11-20");found.putArray("unitCodes");found.put("requestIdempotencyKey",UUID.randomUUID().toString());incidents.resolve(issue,((Number)written.get("eventId")).longValue(),found);var recovered=guests.claimStatus(claimBody);assertEquals("returned",recovered.get("status"));assertEquals(0L,((Number)recovered.get("lostQtyM")).longValue());
+    }finally{status.rollbackToSavepoint(lostPoint);status.releaseSavepoint(lostPoint);}status.setRollbackOnly();});
+  }finally{org.springframework.security.core.context.SecurityContextHolder.clearContext();}
+ }
+}

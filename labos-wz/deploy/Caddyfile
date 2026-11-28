@@ -1,0 +1,33 @@
+(labos) {
+	encode zstd gzip
+	# The configured HTTPS authority is terminated by the LAN proxy. Ignore incoming scheme headers.
+	map "origin=https://{http.request.hostport}" {labos_proto} {
+		"origin={$LABOS_PUBLIC_BASE_URL}" https
+		default {http.request.scheme}
+	}
+	handle /api/lab/* {
+		reverse_proxy backend:8080 {
+			header_up X-Forwarded-Proto {labos_proto}
+		}
+	}
+	handle_path /api/* {
+		reverse_proxy backend:8080 {
+			header_up X-Forwarded-Proto {labos_proto}
+		}
+	}
+	handle {
+		root * /srv
+		@assets path /static/*
+		header @assets Cache-Control "public, max-age=31536000, immutable"
+		@html not path /static/*
+		header @html Cache-Control "no-cache"
+		try_files {path} /index.html
+		file_server {
+			precompressed gzip
+		}
+	}
+}
+
+:80 {
+	import labos
+}

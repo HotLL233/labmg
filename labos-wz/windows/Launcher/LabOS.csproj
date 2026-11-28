@@ -1,0 +1,10 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType><TargetFramework>net8.0-windows</TargetFramework><UseWindowsForms>true</UseWindowsForms>
+    <Nullable>enable</Nullable><ImplicitUsings>enable</ImplicitUsings><ApplicationIcon>labos.ico</ApplicationIcon>
+    <DebugType>none</DebugType><DebugSymbols>false</DebugSymbols>
+    <Version>0.1.6</Version><Product>LabOS 物资管理</Product><AssemblyName>LabOS</AssemblyName><RootNamespace>LabOS</RootNamespace>
+    <RuntimeFrameworkVersion>8.0.34</RuntimeFrameworkVersion>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+  </PropertyGroup>
+</Project>

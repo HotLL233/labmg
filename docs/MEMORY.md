@@ -1,5 +1,9 @@
 # 项目记忆
 
+## 物资管理独立版 0.1.10（2026-11-28）
+
+独立版源码位于 [`labos-wz/`](../labos-wz/README.md)，使用独立版本标签 [`labos-wz-v0.1.10`](https://github.com/HotLL233/labmg/releases/tag/labos-wz-v0.1.10)。不替换仓库根目录的综合版或其发版流程。差缺结案后的明细不能撤销或冲正验收；不回写旧版已卡单。下载渠道为 GitHub Release 的 Windows x64 完整安装包及 SHA-256 校验文件，不等同于部署或托盘在线更新。
+
 ## 当前交付：0.14.9综合UI V2（2026-10-30，已公开预发布）
 
 [0.14.9 Release](https://github.com/HotLL233/labmg/releases/tag/v0.14.9)（428821174）于UTC09:20:42／北京时间17:20:42公开，prerelease=true／make_latest=false。冻结b57a73032ded3caf9d9401706897d0a176850a20，注解标签4fff5adbd1632ddc1e273fab3a798090bf3126fa；后补记录不移动标签或重打包。综合V2业务及前端沿用上轮同源码验收，0.14.9仅修正两处PowerShell稳定错误前缀断言并同步版本；0006/schema8，无新依赖或迁移。

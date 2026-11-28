@@ -1,0 +1,75 @@
+ruoyi:
+  name: LabOS 物资管理
+  version: 0.1.2
+  copyrightYear: 2026
+  profile: ${LABOS_UPLOAD_PATH:./runtime/uploads}
+  addressEnabled: false
+  captchaType: char
+server:
+  port: ${LABOS_PORT:8080}
+  tomcat:
+    uri-encoding: UTF-8
+    accept-count: 50
+    threads:
+      max: 40
+      min-spare: 4
+logging:
+  level:
+    com.ruoyi: info
+    org.springframework: warn
+user:
+  password:
+    maxRetryCount: 5
+    lockTime: 10
+spring:
+  messages:
+    basename: i18n/messages
+  profiles:
+    active: druid
+  servlet:
+    multipart:
+      max-file-size: 10MB
+      max-request-size: 20MB
+  jackson:
+    time-zone: Asia/Shanghai
+    date-format: yyyy-MM-dd HH:mm:ss
+  devtools:
+    restart:
+      enabled: false
+  data:
+    redis:
+      host: ${LABOS_REDIS_HOST:127.0.0.1}
+      port: ${LABOS_REDIS_PORT:6379}
+      database: 0
+      password: ${LABOS_REDIS_PASSWORD:}
+      timeout: 3s
+      lettuce:
+        pool:
+          min-idle: 0
+          max-idle: 4
+          max-active: 8
+          max-wait: 3s
+token:
+  header: Authorization
+  secret: ${LABOS_TOKEN_SECRET}
+  expireTime: 30
+mybatis:
+  typeAliasesPackage: com.ruoyi.**.domain
+  mapperLocations: classpath*:mapper/**/*Mapper.xml
+  configLocation: classpath:mybatis/mybatis-config.xml
+pagehelper:
+  helperDialect: postgresql
+  supportMethodsArguments: true
+  params: count=countSql
+springdoc:
+  api-docs:
+    enabled: false
+  swagger-ui:
+    enabled: false
+referer:
+  enabled: false
+  allowed-domains: ${LABOS_ALLOWED_HOSTS:localhost,127.0.0.1}
+xss:
+  enabled: true
+  excludes: /system/notice
+  urlPatterns: /system/*,/monitor/*,/tool/*

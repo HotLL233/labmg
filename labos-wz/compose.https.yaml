@@ -1,0 +1,13 @@
+# Use with compose.yaml; keep the original Compose project and its data volumes.
+services:
+  backend:
+    environment:
+      LABOS_PUBLIC_BASE_URL: https://${LABOS_HTTPS_HOST:?set LABOS_HTTPS_HOST to the NAS LAN IPv4}:${LABOS_HTTPS_PORT:-8543}
+  web:
+    environment:
+      LABOS_HTTPS_HOST: ${LABOS_HTTPS_HOST:?set LABOS_HTTPS_HOST to the NAS LAN IPv4}
+    ports:
+      - "${LABOS_HTTPS_HOST:?set LABOS_HTTPS_HOST to the NAS LAN IPv4}:${LABOS_HTTPS_PORT:-8543}:443"
+    volumes:
+      - ./deploy/Caddyfile.https:/etc/caddy/Caddyfile:ro
+      - ./https/data:/data
