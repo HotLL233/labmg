@@ -27,6 +27,7 @@ import { isIframe } from './route'
 import { useSettingStore } from '@/store/modules/setting'
 import { IframeRouteManager } from '@/router/core'
 import { useCommon } from '@/hooks/core/useCommon'
+import { routeDisplayTitle } from '@/utils/router'
 
 /**
  * 根据当前路由信息设置工作标签页（worktab）
@@ -53,7 +54,7 @@ export const setWorktab = (to: RouteLocationNormalized): void => {
       }
     } else if (useSettingStore().showWorkTab || path === useCommon().homePath.value) {
       worktabStore.openTab({
-        title: meta.title as string,
+        title: routeDisplayTitle(to),
         icon: meta.icon as string,
         path,
         name: name as string,

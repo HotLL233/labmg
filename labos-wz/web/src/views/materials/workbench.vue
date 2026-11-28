@@ -9,8 +9,8 @@
       <div class="workbench-actions">
         <ElTag v-if="record">{{ stateName(!issueMode ? (record.reviewState || record.status) : record.status) }}</ElTag>
         <ElTooltip content="重新读取"><ElButton :icon="Refresh" circle aria-label="重新读取" :disabled="locked" @click="refresh" /></ElTooltip>
-        <ElButton v-if="!issueMode && record?.revision" :icon="Printer" :disabled="locked" @click="original(record.revision)">原单</ElButton>
-        <ElDropdown v-if="!issueMode && record && cap('export')" trigger="click" :disabled="locked" @command="downloadReport">
+        <ElButton v-if="!issueMode && !acceptanceMode && record?.revision" :icon="Printer" :disabled="locked" @click="original(record.revision)">原单</ElButton>
+        <ElDropdown v-if="!issueMode && !acceptanceMode && record && cap('export')" trigger="click" :disabled="locked" @command="downloadReport">
           <ElButton :icon="Download" :disabled="locked">导出报表<ElIcon class="el-icon--right"><ArrowDown /></ElIcon></ElButton>
           <template #dropdown><ElDropdownMenu><ElDropdownItem command="current">当前完整报表</ElDropdownItem>
             <ElDropdownItem v-if="record.revision" command="original">原提交完整报表</ElDropdownItem>
@@ -37,17 +37,36 @@
       <nav class="workbench-actions workbench-tabs" aria-label="申报单内分区">
         <ElButton :type="tab === 'items' ? 'primary' : 'default'" :disabled="locked" @click="switchTab('items')">{{ acceptanceMode ? '本次到货' : '申报明细' }}</ElButton>
         <ElButton :type="tab === 'events' ? 'primary' : 'default'" :disabled="locked" @click="switchTab('events')">验收历史</ElButton>
-        <ElButton v-if="cap('viewAmount') || cap('reviewReceipt') || cap('receive')" :type="tab === 'arrivals' ? 'primary' : 'default'" :disabled="locked" @click="switchTab('arrivals')">到货复核与资料</ElButton>
-        <ElButton :type="tab === 'attachments' ? 'primary' : 'default'" :disabled="locked" @click="openAttachments('request', record.id)">申报附件</ElButton>
-        <ElButton v-if="record.revision" :type="tab === 'revisions' ? 'primary' : 'default'" :disabled="locked" @click="switchTab('revisions')">原提交版／修订</ElButton>
+        <ElDropdown v-if="acceptanceMode" trigger="click" :disabled="locked" @command="openReceiptSection">
+          <ElButton :type="['items', 'events'].includes(tab) ? 'default' : 'primary'" :disabled="locked">{{ receiptSections[tab] || '更多' }}<ElIcon class="el-icon--right"><ArrowDown /></ElIcon></ElButton>
+          <template #dropdown><ElDropdownMenu>
+            <ElDropdownItem v-if="cap('viewAmount') || cap('reviewReceipt') || cap('receive')" command="arrivals">到货复核与资料</ElDropdownItem>
+            <ElDropdownItem command="attachments">申报附件</ElDropdownItem>
+            <ElDropdownItem v-if="record.revision" command="revisions">原提交版／修订</ElDropdownItem>
+            <ElDropdownItem v-if="record.revision" command="original" divided>查看原单</ElDropdownItem>
+            <ElDropdownItem v-if="cap('export')" command="export:current" divided>导出当前完整报表</ElDropdownItem>
+            <ElDropdownItem v-if="cap('export') && record.revision" command="export:original">导出原提交完整报表</ElDropdownItem>
+            <ElDropdownItem v-if="cap('export') && record.revision" command="export:snapshot">导出当前修订原单 Excel</ElDropdownItem>
+          </ElDropdownMenu></template>
+        </ElDropdown>
+        <template v-else>
+          <ElButton v-if="cap('viewAmount') || cap('reviewReceipt') || cap('receive')" :type="tab === 'arrivals' ? 'primary' : 'default'" :disabled="locked" @click="switchTab('arrivals')">到货复核与资料</ElButton>
+          <ElButton :type="tab === 'attachments' ? 'primary' : 'default'" :disabled="locked" @click="openAttachments('request', record.id)">申报附件</ElButton>
+          <ElButton v-if="record.revision" :type="tab === 'revisions' ? 'primary' : 'default'" :disabled="locked" @click="switchTab('revisions')">原提交版／修订</ElButton>
+        </template>
       </nav>
-      <p v-if="record.description" class="workbench-description">{{ record.description }}</p>
+      <details v-if="acceptanceMode && (record.description || record.submittedName)" class="receipt-order-details">
+        <summary>申报说明与提交人</summary>
+        <p v-if="record.description" class="workbench-description">{{ record.description }}</p>
+        <p v-if="record.submittedName" class="labos-secondary"><template v-if="record.reviewApprovedAt">审核人 {{ record.reviewApprovedName }} · {{ record.reviewApprovedAt }}　</template>提交人 {{ record.submittedName }}</p>
+      </details>
+      <p v-else-if="record.description" class="workbench-description">{{ record.description }}</p>
       <ElAlert v-if="record.collaborativeDeadline && !acceptanceMode" :type="record.collaborativeOpen ? 'info' : 'warning'" :closable="false" show-icon :title="`部门共同申报（${record.collaborativeDepartmentName || '归属待核对'}） · ${record.collaborativeOpen ? '填报中' : '已截止'} · 截止 ${new Date(record.collaborativeDeadline).toLocaleString('zh-CN', { hour12: false })}`" description="同部门人员可填写各自需求；截止后由物资负责人汇总。" />
       <ElAlert v-if="record.reviewState === 'returned' && record.reviewReturnReason" type="warning" :closable="false" :title="`已退回复核：${record.reviewReturnReason}`" />
       <ElAlert v-if="record.reviewState === 'pending_review'" type="info" :closable="false" title="待实验室主任审核。草稿已锁定，送审人可撤回。" />
       <ElAlert v-if="record.reviewState === 'review_approved'" type="success" :closable="false" :title="`${record.reviewApprovedName} 已审核通过，等待物资管理员正式提交。`" />
       <ElAlert v-if="record.reviewState === 'draft' && record.reviewRequired" type="info" :closable="false" title="此申报须重新送审，主任审核通过后才能正式提交。" />
-      <p v-if="record.submittedName" class="labos-secondary"><template v-if="record.reviewApprovedAt">审核人 {{ record.reviewApprovedName }} · {{ record.reviewApprovedAt }}　</template>提交人 {{ record.submittedName }}</p>
+      <p v-if="!acceptanceMode && record.submittedName" class="labos-secondary"><template v-if="record.reviewApprovedAt">审核人 {{ record.reviewApprovedName }} · {{ record.reviewApprovedAt }}　</template>提交人 {{ record.submittedName }}</p>
       <div v-if="tab === 'items' && !acceptanceMode" class="workbench-actions workbench-commandbar">
         <ElButton v-if="record.canAddItem" :icon="Plus" type="primary" :disabled="locked" @click="openEditor('item')">添加申报物资</ElButton>
         <ElButton v-if="record.canEditHeader" :disabled="locked" @click="openEditor('header')">{{ record.status === 'submitted' ? '修订标题／说明' : '编辑标题／说明' }}</ElButton>
@@ -66,11 +85,9 @@
         <label>本单新增默认区域<ElSelect v-model="defaults.regionId" clearable :disabled="locked"><ElOption v-for="region in regions" :key="region.id" :value="region.id" :label="region.name" /></ElSelect></label>
         <label>本单新增默认仓库<ElSelect v-model="defaults.warehouse" clearable :disabled="locked"><ElOption v-for="warehouse in meta?.warehouses" :key="warehouse.code" :value="warehouse.code" :label="warehouse.name" /></ElSelect></label>
       </div>
-      <ElAlert v-if="tab === 'items' && acceptanceMode && receivable" type="info" :closable="false" show-icon title="勾选本次到货并核对数量、金额和批次；物资管理员可直接确认入库。" />
-      <div v-if="tab === 'items' && acceptanceMode" class="workbench-actions workbench-commandbar">
+      <div v-if="tab === 'items' && acceptanceMode" class="workbench-actions workbench-commandbar receipt-commandbar">
         <ElCheckbox :model-value="allSelected" :indeterminate="someSelected && !allSelected" :disabled="locked || !receivable" @change="selectAll(Boolean($event))">选择全部待验项</ElCheckbox>
         <label class="workbench-date">本次默认日期<ElInput v-model="arrivalDate" type="date" :disabled="locked || !receivable" @change="applyDate" /></label>
-        <span>本次已选 {{ selectedItems.length }} 项</span>
       </div>
 
       <section v-if="editor" class="workbench-editor" :aria-label="editorTitle">
@@ -107,9 +124,9 @@
 
       <div v-if="tab === 'items'" class="labos-table labos-record-table" :class="{ 'labos-checklist': acceptanceMode }">
         <ArtTable :data="record.items" :columns="acceptanceMode ? acceptanceColumns : requestColumns" :show-table-header="false" :border="true"
-          empty-height="auto" empty-text="暂无明细" row-key="id">
+          empty-height="auto" empty-text="暂无明细" row-key="id" :row-class-name="acceptanceMode ? receiptRowClass : undefined">
           <template #selected="{ row }"><ElCheckbox v-model="drafts[row.id].selected" :disabled="locked || !receivable || row.remainingQtyM <= 0" :aria-label="`本次到货选择${row.name}`" @change="dirty = true" /></template>
-          <template #name="{ row }"><strong>{{ row.name }}</strong></template>
+          <template #name="{ row }"><strong>{{ row.name }}</strong><small v-if="acceptanceMode" class="labos-cell-caption receipt-card-spec">{{ row.spec }} · {{ row.unit }}</small></template>
           <template #number="{ value }">{{ formatScaled(value ?? 0) }}</template>
           <template #quantity="{ row }"><ElInput v-model="drafts[row.id].quantity" :disabled="locked || !receivable || row.remainingQtyM <= 0" inputmode="decimal" :aria-label="`${row.name}本次合格数量`" @input="dirty = true" /></template>
           <template #amount="{ row }"><ElInput v-model="drafts[row.id].amount" :disabled="locked || !receivable || row.remainingQtyM <= 0 || drafts[row.id].amountPending" inputmode="decimal" :aria-label="`${row.name}实付总额`" @input="dirty = true" /></template>
@@ -118,7 +135,7 @@
           <template #location="{ row }"><ElInput v-model="drafts[row.id].location" :disabled="locked || !receivable || !cap('manageLocation') || row.remainingQtyM <= 0" :aria-label="`${row.name}存放位置`" placeholder="选填" @input="dirty = true" /></template>
           <template #actions="{ row }"><div class="labos-row-actions">
             <template v-if="acceptanceMode">
-              <ElButton v-if="row.remainingQtyM > 0" link type="primary" :disabled="locked" :aria-expanded="drafts[row.id].expanded" @click="toggleReceiptDetails(row.id)">{{ drafts[row.id].expanded ? '收起详情' : '批次／差异' }}</ElButton>
+              <ElButton v-if="row.remainingQtyM > 0" link type="primary" :disabled="locked" :data-receipt-toggle="row.id" :aria-expanded="drafts[row.id].expanded" @click="toggleReceiptDetails(row.id)">{{ drafts[row.id].expanded ? '收起详情' : '批次／差异' }}</ElButton>
               <LabosRowMenu v-if="record?.status === 'submitted' && row.remainingQtyM > 0 && cap('closeReceipt')" :disabled="locked">
               <ElDropdownItem @click="openEditor('close', row)">结案</ElDropdownItem>
             </LabosRowMenu></template>
@@ -132,7 +149,8 @@
       </div>
       <template v-if="tab === 'items' && acceptanceMode">
         <section v-for="item in record.items.filter((entry: MaterialRecord) => drafts[entry.id]?.expanded && entry.remainingQtyM > 0)" :key="item.id" class="workbench-receipt-detail" :data-receipt-item="item.id" tabindex="-1">
-          <div class="workbench-section-heading"><h2>{{ item.name }} · 批次与差异</h2><ElButton :icon="Close" circle :aria-label="`收起${item.name}批次与差异`" :disabled="locked" @click="drafts[item.id].expanded = false" /></div>
+          <div class="workbench-section-heading"><h2>{{ item.name }} · 批次与差异</h2><ElButton :icon="Close" circle :aria-label="`收起${item.name}批次与差异`" :disabled="locked" @click="closeReceiptDetails(item.id)" /></div>
+          <p class="labos-secondary">{{ item.spec }} · 申报 {{ formatScaled(item.qtyM) }} {{ item.unit }} · 已验 {{ formatScaled(item.acceptedQtyM || 0) }} · 申报厂家 {{ item.manufacturer || '未指定' }}</p>
           <ElForm label-position="top" :disabled="locked || !receivable" class="workbench-form">
             <template v-if="!item.catalogId"><ElFormItem label="匹配已有物资／建档" required class="field-wide"><ElSelect v-model="drafts[item.id].catalogId" filterable remote :remote-method="searchCatalog" @change="invalidatePosition(item)">
               <ElOption label="建立新物资资料" value="new" /><ElOption v-for="master in catalogs" :key="master.id" :value="master.id" :label="`${master.name} · ${master.spec} · ${master.unit}`" /></ElSelect></ElFormItem>
@@ -161,8 +179,8 @@
         <div v-if="error || fieldErrors.length" class="receipt-blockers" role="alert">
           <strong>{{ error || '本次未提交，请处理以下问题。' }}</strong><ul v-if="fieldErrors.length"><li v-for="(entry, index) in fieldErrors" :key="index"><ElButton link @click="focusError(entry)">{{ entry.message }}</ElButton></li></ul>
         </div>
-        <footer class="workbench-submitbar"><span>本次 {{ selectedItems.length }} 项，不含未勾选物资</span>
-          <ElButton type="primary" :icon="Check" :loading="busy" :disabled="locked || conflict || !receivable" @click="receiveSelected">{{ cap('confirmReceipt') ? '确认验收入库' : '提交到货复核' }}</ElButton></footer>
+        <footer v-if="receivable" class="workbench-submitbar" :class="{ 'receipt-submit-sticky': someSelected }"><span role="status">本次已选 {{ selectedItems.length }} 项</span>
+          <ElButton type="primary" :icon="Check" :loading="busy" :disabled="locked || conflict || !someSelected" @click="receiveSelected">{{ cap('confirmReceipt') ? '确认验收入库' : '提交到货复核' }}</ElButton></footer>
       </template>
 
       <section v-if="tab === 'events'" class="labos-table labos-record-table">
@@ -374,6 +392,7 @@ let alive = true, loadTicket = 0, readTicket = 0, catalogTicket = 0, batchTicket
 let scannerEditor: MaterialRecord | null = null
 let pendingSuccess: ((result: MaterialRecord) => Promise<void> | void) | null = null
 const cap = (key: string) => Boolean(meta.value?.capabilities[key])
+const receiptSections: Record<string, string> = { arrivals: '到货复核与资料', attachments: '申报附件', revisions: '原提交版／修订' }
 const reviewReason = reactive<Record<number,string>>({})
 const receivable = computed(() => record.value?.status === 'submitted' && cap('receive'))
 const selectedItems = computed(() => (record.value?.items || []).filter((item: MaterialRecord) => item.remainingQtyM > 0 && drafts[item.id]?.selected))
@@ -418,15 +437,19 @@ const requestColumns = computed<ColumnOption[]>(() => [...itemColumns, ...closed
   { prop: 'purpose', label: '用途', minWidth: 74, showOverflowTooltip: true }, rowActions])
 const acceptanceColumns = computed<ColumnOption[]>(() => [
   { prop: 'selected', label: '本次', width: 48, useSlot: true, className: 'labos-check-cell' },
-  ...itemColumns, ...closedColumn.value,
+  ...itemColumns.map(column => ['name', 'remainingQtyM'].includes(column.prop || '') ? column : { ...column, className: 'receipt-card-secondary' }), ...closedColumn.value,
   { prop: 'receiptStatus', label: '状态', minWidth: 64, formatter: row => stateName(row.receiptStatus) },
   { prop: 'quantity', label: '合格量', minWidth: 68, useSlot: true },
-  { prop: 'amount', label: '实付（元）', minWidth: 80, useSlot: true },
-  { prop: 'amountPending', label: '金额待补', width: 72, useSlot: true, align: 'center' },
-  { prop: 'manufacturer', label: '申报厂家', minWidth: 70, formatter: row => row.manufacturer || '未指定' },
-  { prop: 'actualManufacturer', label: '实到厂家', minWidth: 88, useSlot: true },
-  { prop: 'location', label: '存放位置', minWidth: 80, useSlot: true }, { ...rowActions, width: 130 }
+  { prop: 'amount', label: '实付（元）', minWidth: 80, useSlot: true, className: 'receipt-card-input' },
+  { prop: 'amountPending', label: '金额待补', width: 72, useSlot: true, align: 'center', className: 'receipt-card-input' },
+  { prop: 'manufacturer', label: '申报厂家', minWidth: 70, formatter: row => row.manufacturer || '未指定', className: 'receipt-card-secondary' },
+  { prop: 'actualManufacturer', label: '实到厂家', minWidth: 88, useSlot: true, className: 'receipt-card-input' },
+  { prop: 'location', label: '存放位置', minWidth: 80, useSlot: true, className: 'receipt-card-input' }, { ...rowActions, width: 130 }
 ])
+function receiptRowClass({ row }: { row: MaterialRecord }) {
+  const draft = drafts[row.id]
+  return draft?.selected || draft?.expanded ? 'receipt-card-editing' : ''
+}
 const eventColumns: ColumnOption[] = [
   { prop: 'snapshot.name', label: '物资名称', minWidth: 96, className: 'labos-name-cell' },
   { prop: 'type', label: '事件', minWidth: 72, formatter: row => stateName(row.type) },
@@ -860,6 +883,13 @@ async function reviewArrival(a: MaterialRecord, action: 'approve' | 'reject') {
   } catch (caught) { report(caught) }
 }
 async function readCurrentRequest() { if (!record.value || issueMode.value) return; const id = record.value.id; const data = await request<MaterialRecord>(`/api/materials/requests/${materialId(id)}`); if (alive && record.value?.id === id) { record.value = data; syncDrafts() } }
+function openReceiptSection(command: string) {
+  if (locked.value || !record.value) return
+  if (command === 'attachments') return openAttachments('request', record.value.id)
+  if (command === 'original') return original(record.value.revision)
+  if (command.startsWith('export:')) return downloadReport(command.slice(7))
+  return switchTab(command)
+}
 async function switchTab(next: string) {
   if (locked.value) return
   tab.value = next
@@ -893,6 +923,10 @@ function toggleReceiptDetails(itemId: number) {
   if (drafts[itemId].expanded) drafts[itemId].expanded = false
   else focusError({ itemId })
 }
+function closeReceiptDetails(itemId: number) {
+  drafts[itemId].expanded = false
+  document.querySelector<HTMLElement>(`button[data-receipt-toggle="${itemId}"]`)?.focus()
+}
 function focusError(entry: MaterialRecord) {
   const draft = drafts[entry.itemId]
   if (!draft) return
@@ -920,7 +954,11 @@ onBeforeUnmount(() => { alive = false; loadTicket++; readTicket++; catalogTicket
 .workbench-issue-create .workbench-form { grid-template-columns: minmax(160px, 1fr) minmax(96px, .65fr) minmax(136px, .8fr); }
 .issue-stock-summary { min-width: 0; width: 100%; display: grid; gap: 2px; margin: 6px 0 0; line-height: 1.5; color: var(--labos-muted); font-size: 13px; overflow-wrap: anywhere; }
 .issue-stock-summary strong { color: var(--labos-text); }
-.workbench-receipt-detail { scroll-margin-top: 80px; }
+.workbench-receipt-detail { scroll-margin-top: 108px; }
+.receipt-card-spec { display: none; }
+.receipt-order-details { padding: 8px 0 0; color: var(--labos-muted); }
+.receipt-order-details > summary { cursor: pointer; }
+.receipt-submit-sticky { position: sticky; bottom: 0; z-index: 5; padding-inline: 12px; background: var(--labos-surface); }
 .workbench-section-heading h2 { min-width: 0; overflow-wrap: anywhere; }
 :global(.labos-batch-options .el-select-dropdown__item) { height: auto; min-height: 44px; padding: 8px 12px; display: grid; gap: 2px; white-space: normal; line-height: 1.45; overflow-wrap: anywhere; }
 :global(.labos-batch-options .el-select-dropdown__item small) { font-size: 12px; color: var(--el-text-color-secondary); }
@@ -928,6 +966,12 @@ onBeforeUnmount(() => { alive = false; loadTicket++; readTicket++; catalogTicket
 @media(max-width:767px){.workbench-heading{align-items:flex-start}.workbench-form,.workbench-summary{grid-template-columns:minmax(0,1fr)}.workbench-title h1{font-size:22px}.workbench-actions{gap:8px}.workbench-submitbar>.el-button{width:100%;min-height:44px}.native-workbench :deep(.el-input__inner),.native-workbench :deep(.el-textarea__inner){font-size:16px}.workbench-date{flex-wrap:wrap}.workbench-date :deep(.el-input){width:100%}.workbench-date{width:100%}}
 @media (max-width: 767px) {
   .workbench-title h1 { font-size: 17px; }
+  .receipt-commandbar .el-checkbox { min-height: 44px; }
+  .receipt-commandbar .workbench-date { flex-wrap: nowrap; flex: 0 1 256px; }
+  .receipt-commandbar .workbench-date :deep(.el-input) { flex: 1; min-width: 0; }
+  .receipt-commandbar .workbench-date { white-space: nowrap; }
+  .workbench-submitbar { flex-wrap: nowrap; }
+  .workbench-submitbar > .el-button { width: auto; }
   .workbench-issue-create { margin-top: 4px; }
   .workbench-issue-create .workbench-form { grid-template-columns: minmax(0, 1fr); }
   .workbench-issue-create :deep(.el-form-item) { margin-bottom: 6px; }

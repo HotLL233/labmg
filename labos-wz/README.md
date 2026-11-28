@@ -1,4 +1,4 @@
-# LabOS 物资管理独立版 0.1.10
+# LabOS 物资管理独立版 0.1.11
 
 本目录包含独立版源码、数据库脚本、依赖清单、部署配置及随项目交付的公司存货原表。物资业务源自 LabOS 0.3.28。独立版管理账号、部门、角色和审计，包含申报、到货验收、标签、期初建库、库存盘点、领用与借还、开封余量、物资报表和物资备份。
 
@@ -44,6 +44,8 @@
 
 0.1.6 在 **设备管理 → 设备名称 → 设备履历** 登记校准和维修。证书可以后补，按发生日期查看记录，更正保留原履历与证书。校准提醒按当前校准计算，旧阶段历史和档案附件保持独立。库存详情优先显示在库量、批号和有效期，领用／借用表单可以直接核对所选批次。
 
+0.1.11 优化库存、验收和管理页面的窄屏布局：库存优先显示关键信息和领借入口，详情优先显示库位、批次及流水；验收提交栏和长配置页保存操作保持可见。不变更业务权限和数据库结构。
+
 0.1.10 修复验收状态流转：已差缺结案的明细不能撤销或冲正验收，不影响同单未结案明细。不会回写旧版已经卡住的单据。
 
 0.1.9 修复「工作台配置」路由，并在 **系统管理 → API 接入** 提供衡析接入地址和专用令牌管理。0.1.8 引入的物资费用完整快照、原库存与月度费用 API 保持兼容，见 [对接说明](docs/INTEGRATION.md)。使用 Windows x64 离线完整包覆盖升级或首次安装，不需要先卸载。0.1.4 起可在托盘配置受信任的 HTTPS 更新源与发行公钥用于在线更新。
@@ -52,7 +54,7 @@
 
 ```powershell
 $env:JAVA_HOME = 'C:\Program Files\Eclipse Adoptium\jdk-21.0.13.9-hotspot'
-.\windows\build.ps1 -Version 0.1.10 -InnoCompiler 'D:\APP\Inno Setup 6\ISCC.exe'
+.\windows\build.ps1 -Version 0.1.11 -InnoCompiler 'D:\APP\Inno Setup 6\ISCC.exe'
 ```
 
 `backend/pom.xml` 与各模块 POM 管理后端依赖，`web/package-lock.json` 供 `npm ci` 使用。`windows/runtime-sources.json` 记录随包运行组件的版本、下载位置和摘要。已校验的运行组件压缩包在 `windows/build/downloads/`，其中包含 Java、PostgreSQL、Garnet、供 Garnet 使用的 .NET、Caddy 和 VC++ 运行库。构建脚本可下载缺失的归档。Maven、npm 和 NuGet 依赖按清单解析，首次构建需要访问依赖源或已有本地缓存。

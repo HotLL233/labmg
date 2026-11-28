@@ -14,7 +14,7 @@
       <template #detail="{ row }"><span class="labos-note">{{ row.detail || '—' }}</span></template>
       <template #actions="{ row }"><ElButton v-if="can('audit.delete')" type="danger" link :icon="Delete" :disabled="busy || uncertain" @click="remove(row.id)">删除</ElButton></template>
     </ArtTable></div>
-    <section v-if="can('audit.delete')" class="native-section"><h2>日志清理</h2><div class="native-toolbar"><label>截止日期（含当天）<ElInput v-model="before" type="date" :disabled="busy || uncertain" /></label><ElButton type="danger" :icon="Delete" :disabled="busy || uncertain || loading" @click="clear">清理当前筛选日志</ElButton></div></section>
+    <details v-if="can('audit.delete')" class="native-section"><summary class="audit-cleanup">日志清理</summary><div class="native-toolbar"><label>截止日期（含当天）<ElInput v-model="before" type="date" :disabled="busy || uncertain" /></label><ElButton type="danger" :icon="Delete" :disabled="busy || uncertain || loading" @click="clear">清理当前筛选日志</ElButton></div></details>
     </template>
     <template v-else>
       <div class="native-toolbar"><span class="labos-count">{{ logType === 'operations' ? '系统记录的后台操作；不显示请求正文及响应内容。' : '系统登录记录；不显示密码和验证码。' }}</span><div><ElButton :icon="Refresh" circle title="刷新日志" aria-label="刷新日志" :loading="loading" @click="loadOther" /><ElButton v-if="can('export.read')" :icon="Download" :disabled="loading || !otherRows.length" @click="exportOther">导出当前页</ElButton></div></div>
@@ -86,3 +86,6 @@ function clear() {
 function exportRows() { downloadCsv([['时间', '用户', '操作', '操作代码', '对象模块', '对象代码', '对象编号', '详情'], ...rows.value.map(row => [row.created_at, row.display_name, actionText(row.action), row.action, entityText(row.entity), row.entity, row.entity_id, row.detail])], '审计日志-当前页.csv') }
 onMounted(load)
 </script>
+<style scoped>
+.audit-cleanup { padding: 8px 0; cursor: pointer; }
+</style>

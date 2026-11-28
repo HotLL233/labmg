@@ -20,9 +20,11 @@
       </div></div>
       <p class="labos-count">为避免锁定系统，内置系统管理员通过个人信息修改密码。每个业务账号分配一个角色。</p>
       <div class="labos-table"><ArtTable :data="filteredUsers" :columns="userColumns" :loading="loading" row-key="id" border :show-table-header="false" empty-height="auto" empty-text="暂无符合条件的账号"><template #roles="{ row }">{{ row.roles.map(roleLabel).join('、') }}</template><template #active="{ row }"><ElTag :type="row.active ? 'success' : 'info'">{{ row.active ? '启用' : '停用' }}</ElTag></template><template #actions="{ row }"><ElButton v-if="canWrite" :icon="Edit" link :disabled="locked || protectedAccount(row)" @click="editAccount(row)">编辑</ElButton><ElButton v-if="canWrite" link :disabled="locked || protectedAccount(row)" @click="setAccountActive(row)">{{ row.active ? '停用' : '启用' }}</ElButton><ElButton v-if="canWrite" type="danger" :icon="Delete" link :disabled="locked || protectedAccount(row)" @click="deleteAccount(row)">删除</ElButton></template></ArtTable></div>
-      <section v-if="accountOpen && canWrite" class="native-section"><h2>{{ account.id ? '编辑账号' : '新增账号' }}</h2>
-        <form @submit.prevent="saveAccount"><div class="native-form"><label>登录账号<ElInput v-model="account.username" :disabled="locked || !!account.id" autocomplete="off" maxlength="30" required /></label><label>人员姓名<ElInput v-model="account.display_name" :disabled="locked" maxlength="30" required /></label><label>角色<ElSelect v-model="account.role" :disabled="locked"><ElOption v-for="role in assignableRoles" :key="role.role" :label="roleLabel(role.role)" :value="role.role" /></ElSelect></label><label>{{ account.id ? '新密码（留空不修改）' : '初始密码' }}<ElInput v-model="account.password" type="password" autocomplete="new-password" show-password :disabled="locked" :required="!account.id" maxlength="64" /></label></div><div class="native-actions"><ElButton native-type="submit" type="primary" :icon="Check" :loading="busy" :disabled="locked || !accountDirty">保存账号</ElButton><ElButton :disabled="locked" @click="closeAccount">取消</ElButton></div></form>
-      </section>
+      <ElDialog v-if="canWrite" :model-value="accountOpen && !uncertain" :title="account.id ? '编辑账号' : '新增账号'" class="labos-fit-dialog" width="min(640px, calc(100% - 24px))" align-center append-to-body :close-on-click-modal="false" :before-close="closeAccount">
+        <p v-if="error" class="labos-error" role="alert">{{ error }}</p>
+        <form id="management-account-form" @submit.prevent="saveAccount"><div class="native-form"><label>登录账号<ElInput v-model="account.username" :disabled="locked || !!account.id" autocomplete="off" maxlength="30" required /></label><label>人员姓名<ElInput v-model="account.display_name" :disabled="locked" maxlength="30" required /></label><label>角色<ElSelect v-model="account.role" :disabled="locked"><ElOption v-for="role in assignableRoles" :key="role.role" :label="roleLabel(role.role)" :value="role.role" /></ElSelect></label><label>{{ account.id ? '新密码（留空不修改）' : '初始密码' }}<ElInput v-model="account.password" type="password" autocomplete="new-password" show-password :disabled="locked" :required="!account.id" maxlength="64" /></label></div></form>
+        <template #footer><ElButton :disabled="locked" @click="closeAccount()">取消</ElButton><ElButton form="management-account-form" native-type="submit" type="primary" :icon="Check" :loading="busy" :disabled="locked || !accountDirty">保存账号</ElButton></template>
+      </ElDialog>
       <ElDialog v-if="canWrite" v-model="importOpen" title="批量导入账号" width="min(760px, calc(100% - 24px))" :close-on-click-modal="false" :before-close="closeImport">
         <p class="labos-count">新账号必填密码；已有账号将按 CSV 更新，留空则保留当前密码。</p>
         <div class="native-actions"><ElButton :icon="Download" @click="importTemplate">下载 CSV 模板</ElButton><LabosFilePicker label="选择账号 CSV" accept=".csv,text/csv" :disabled="locked || readingImport" :file-name="importName" @change="readImport" /></div>
@@ -40,21 +42,21 @@
           <template #actions="{ row }"><ElButton v-if="row.assignable && canWrite" :icon="Edit" link :disabled="locked || loading" @click="editRole(row)">配置权限</ElButton><span v-else>固定权限</span></template>
         </ArtTable>
       </div>
-      <section v-if="roleDraft" class="native-section">
-        <h2>{{ roleLabel(roleDraft.role) }}权限</h2>
-        <ElCheckboxGroup v-model="roleDraft.permissions" class="native-permissions" :disabled="locked || loading">
+      <ElDialog :model-value="!!roleDraft && !uncertain" :title="roleDraft ? roleLabel(roleDraft.role) + '权限' : '角色权限'" class="labos-fit-dialog" width="min(860px, calc(100% - 24px))" align-center append-to-body :close-on-click-modal="false" :before-close="closeRole">
+        <p v-if="error" class="labos-error" role="alert">{{ error }}</p>
+        <ElCheckboxGroup v-if="roleDraft" v-model="roleDraft.permissions" class="native-permissions" :disabled="locked || loading">
           <section v-for="group in permissions.groups" :key="group.label">
             <h3>{{ group.label }}</h3>
             <ElCheckbox v-for="grant in group.grants.filter(item => !item.role || item.role === roleDraft?.role)" :key="grant.key" :value="grant.key">{{ grant.label }}</ElCheckbox>
           </section>
         </ElCheckboxGroup>
         <p v-if="roleMissing" class="labos-error" role="alert">{{ roleMissing }}</p>
-        <div class="native-actions"><ElButton type="primary" :icon="Check" :loading="busy" :disabled="locked || loading || !roleDirty || !!roleMissing" @click="saveRole">保存权限</ElButton><ElButton :disabled="locked" @click="closeRole">取消</ElButton></div>
-      </section>
+        <template #footer><ElButton :disabled="locked" @click="closeRole()">取消</ElButton><ElButton type="primary" :icon="Check" :loading="busy" :disabled="locked || loading || !roleDirty || !!roleMissing" @click="saveRole">保存权限</ElButton></template>
+      </ElDialog>
       <p class="labos-count">基础填报、基础库存查询和本人申请不受勾选影响。重开期初仍由系统管理员、主任或物资管理员办理。</p>
     </template>
     <template v-else-if="section === 'navigation' || section === 'dashboard'">
-      <div class="native-actions"><ElButton v-if="canWrite" type="primary" :icon="Check" :disabled="locked || !configurationDirty" :loading="busy" @click="saveConfiguration">保存更改</ElButton></div>
+      <div v-if="canWrite" class="native-actions configuration-actions"><ElButton type="primary" :icon="Check" :disabled="locked || !configurationDirty" :loading="busy" @click="saveConfiguration">保存更改</ElButton><ElButton v-if="section === 'navigation'" :icon="Plus" :disabled="locked" @click="openNewNavigation">新增导航</ElButton><span v-if="configurationDirty" class="labos-count" role="status">有未保存的更改</span></div>
       <div class="labos-table native-section"><ArtTable :data="configurationRows" :columns="configurationColumns" :loading="loading" :show-table-header="false" row-key="key" border empty-height="auto" empty-text="暂无配置项目">
         <template #label="{ row }"><ElInput v-model="row.label" :aria-label="row.key + ' 名称'" :disabled="!canWrite || locked" maxlength="200" /></template>
         <template #description="{ row }"><ElInput v-model="row.description" :aria-label="row.key + ' 说明'" type="textarea" autosize :disabled="!canWrite || locked" maxlength="1000" /></template>
@@ -64,7 +66,11 @@
         <template #visible="{ row }"><ElSwitch v-model="row.visible" :active-value="1" :inactive-value="0" :aria-label="row.key + ' 显示'" :disabled="!canWrite || locked || section === 'navigation' && reservedHidden.includes(row.key)" /></template>
         <template #actions="{ row }"><ElButton v-if="canWrite && !['dashboard', 'permissions'].includes(row.key)" link type="danger" :icon="Delete" :disabled="locked" @click="deleteNavigation(row)">删除</ElButton></template>
       </ArtTable></div>
-      <section v-if="section === 'navigation' && canWrite" class="native-section"><h2>新增导航</h2><form @submit.prevent="createNavigation"><div class="native-form"><label>唯一标识<ElInput v-model="newNav.key" :disabled="locked" required pattern="[a-z0-9_-]+" maxlength="100" /></label><label>名称<ElInput v-model="newNav.label" :disabled="locked" required maxlength="200" /></label><label>业务目标<ElSelect v-model="newNav.target" :disabled="locked"><ElOption v-for="(label, key) in moduleTitles" :key="key" :label="label" :value="key" /></ElSelect></label><label>图标<ElInput v-model="newNav.icon" :disabled="locked" maxlength="4" /></label><label class="native-wide">说明<ElInput v-model="newNav.description" :disabled="locked" maxlength="1000" /></label><label>排序<ElInputNumber v-model="newNav.sort_order" :disabled="locked" :step="10" /></label><ElCheckbox v-model="newNav.visible" :disabled="locked">显示</ElCheckbox></div><ElButton native-type="submit" :icon="Plus" type="primary" :disabled="locked">新增导航</ElButton></form></section>
+      <ElDialog v-if="section === 'navigation' && canWrite" :model-value="navOpen && !uncertain" title="新增导航" class="labos-fit-dialog" width="min(640px, calc(100% - 24px))" align-center append-to-body :close-on-click-modal="false" :before-close="closeNewNavigation">
+        <p v-if="error" class="labos-error" role="alert">{{ error }}</p>
+        <form id="management-navigation-form" @submit.prevent="createNavigation"><div class="native-form"><label>唯一标识<ElInput v-model="newNav.key" :disabled="locked" required pattern="[a-z0-9_-]+" maxlength="100" /></label><label>名称<ElInput v-model="newNav.label" :disabled="locked" required maxlength="200" /></label><label>业务目标<ElSelect v-model="newNav.target" :disabled="locked"><ElOption v-for="(label, key) in moduleTitles" :key="key" :label="label" :value="key" /></ElSelect></label><label>图标<ElInput v-model="newNav.icon" :disabled="locked" maxlength="4" /></label><label class="native-wide">说明<ElInput v-model="newNav.description" :disabled="locked" maxlength="1000" /></label><label>排序<ElInputNumber v-model="newNav.sort_order" :disabled="locked" :step="10" /></label><ElCheckbox v-model="newNav.visible" :disabled="locked">显示</ElCheckbox></div></form>
+        <template #footer><ElButton :disabled="locked" @click="closeNewNavigation()">取消</ElButton><ElButton form="management-navigation-form" native-type="submit" :icon="Plus" type="primary" :disabled="locked">新增导航</ElButton></template>
+      </ElDialog>
     </template>
   </section>
 </template>
@@ -112,11 +118,12 @@ const roleMissing = computed(() => {
 const accountOpen = ref(false), account = reactive({ id: 0, username: '', display_name: '', role: 'common', password: '' }), accountBase = ref('')
 const importRows = ref<UserImportRow[]>([]), importOpen = ref(false), importName = ref(''), importError = ref(''), readingImport = ref(false)
 const emptyNav = () => ({ key: '', label: '', icon: '', description: '', target: 'dashboard', sort_order: 999, visible: true })
-const newNav = reactive(emptyNav()), reservedHidden = ['permissions', 'people', 'trash', 'datahub']
+const newNav = reactive(emptyNav()), navOpen = ref(false), reservedHidden = ['permissions', 'people', 'trash', 'datahub']
+const newNavDirty = computed(() => JSON.stringify(newNav) !== JSON.stringify(emptyNav()))
 const accountDirty = computed(() => accountOpen.value && JSON.stringify(account) !== accountBase.value)
 const configurationRows = computed(() => section.value === 'navigation' ? navigation.value : dashboard.value)
 const configurationDirty = computed(() => configurationRows.value.some(row => originalConfig.get(row.key) !== JSON.stringify(row)))
-const dirty = computed(() => section.value === 'accounts' ? accountDirty.value || !!importRows.value.length : section.value === 'roles' ? roleDirty.value : configurationDirty.value || section.value === 'navigation' && JSON.stringify(newNav) !== JSON.stringify(emptyNav()))
+const dirty = computed(() => section.value === 'accounts' ? accountDirty.value || !!importRows.value.length : section.value === 'roles' ? roleDirty.value : configurationDirty.value || section.value === 'navigation' && newNavDirty.value)
 useUnsavedChanges({ dirty, busy, uncertain, onBlocked: message => { error.value = message } })
 const roleLabel = (role: string) => permissions.value?.roleNames[role] || role
 const roleResponsibilities: Record<string, string> = {
@@ -135,7 +142,7 @@ function editRole(row: RoleRow) {
   const selected = grants.value.filter(grant => (!grant.role || grant.role === row.role) && row.permissions.includes(grant.key)).map(grant => grant.key).sort()
   roleDraft.value = { ...row, permissions: selected }; roleBase.value = JSON.stringify(selected); error.value = ''
 }
-function closeRole() { if (!roleDirty.value || window.confirm('放弃尚未保存的权限修改？')) roleDraft.value = null }
+function closeRole(done?: () => void) { if (locked.value || roleDirty.value && !window.confirm('放弃尚未保存的权限修改？')) return; roleDraft.value = null; done?.() }
 async function saveRole() {
   const draft = roleDraft.value
   if (!draft || roleMissing.value || !roleDirty.value) return
@@ -172,14 +179,14 @@ async function refresh() {
     } catch (caught) { error.value = adminError(caught) } finally { loading.value = false }
     return
   }
-  error.value = ''; await load(); if (section.value === 'accounts') { resetAccount(); discardImport() }; roleDraft.value = null; Object.assign(newNav, emptyNav())
+  error.value = ''; await load(); if (section.value === 'accounts') { resetAccount(); discardImport() }; roleDraft.value = null; resetNewNavigation()
 }
 function markUncertain(intent: AdminReviewRow[]) { uncertain.value = true; reviewIntent.value = intent; reviewSnapshot.value = []; reviewedAt.value = ''; reviewAccepted.value = false }
 function resolveUncertain() {
   if (!uncertain.value || !reviewedAt.value || !reviewAccepted.value || !window.confirm('仅解除本页锁定并丢弃本页全部未保存输入，不会重新发送请求，也不表示上次写入成功。密码修改无法通过查询核验。确定继续？')) return
   if (section.value === 'accounts') { users.value = reviewSnapshot.value as UserRow[]; resetAccount(); discardImport() }
   else if (section.value === 'roles') { if (permissions.value) permissions.value.roles = reviewSnapshot.value as RoleRow[]; roleDraft.value = null }
-  else { const rows = reviewSnapshot.value; if (section.value === 'navigation') navigation.value = rows as NavigationItem[]; else dashboard.value = rows as DashboardItem[]; originalConfig.clear(); for (const row of rows) originalConfig.set(row.key, JSON.stringify(row)); Object.assign(newNav, emptyNav()); if (section.value === 'navigation') window.dispatchEvent(new Event('labos-navigation-updated')) }
+  else { const rows = reviewSnapshot.value; if (section.value === 'navigation') navigation.value = rows as NavigationItem[]; else dashboard.value = rows as DashboardItem[]; originalConfig.clear(); for (const row of rows) originalConfig.set(row.key, JSON.stringify(row)); resetNewNavigation(); if (section.value === 'navigation') window.dispatchEvent(new Event('labos-navigation-updated')) }
   uncertain.value = false; reviewIntent.value = []; reviewedAt.value = ''; reviewAccepted.value = false; error.value = ''; notice.value = '已按人工核对结果解除锁定，待确认输入已丢弃；未重发请求。'
 }
 async function run(url: string, method: 'POST' | 'PUT' | 'DELETE', payload: unknown, done: (result: any) => void | Promise<void>) {
@@ -190,8 +197,8 @@ async function run(url: string, method: 'POST' | 'PUT' | 'DELETE', payload: unkn
   finally { busy.value = false }
 }
 function resetAccount() { Object.assign(account, { id: 0, username: '', display_name: '', role: 'common', password: '' }); accountBase.value = JSON.stringify(account); accountOpen.value = false }
-function editAccount(row?: UserRow) { if (accountDirty.value && !window.confirm('放弃当前未保存的账号修改？')) return; Object.assign(account, row ? { id: row.id, username: row.username, display_name: row.display_name, role: row.role, password: '' } : { id: 0, username: '', display_name: '', role: 'common', password: '' }); accountOpen.value = true; accountBase.value = JSON.stringify(account) }
-function closeAccount() { if (!accountDirty.value || window.confirm('放弃当前未保存的账号修改？')) resetAccount() }
+function editAccount(row?: UserRow) { if (accountDirty.value && !window.confirm('放弃当前未保存的账号修改？')) return; Object.assign(account, row ? { id: row.id, username: row.username, display_name: row.display_name, role: row.role, password: '' } : { id: 0, username: '', display_name: '', role: 'common', password: '' }); error.value = ''; accountOpen.value = true; accountBase.value = JSON.stringify(account) }
+function closeAccount(done?: () => void) { if (locked.value || accountDirty.value && !window.confirm('放弃当前未保存的账号修改？')) return; resetAccount(); done?.() }
 async function saveAccount() { if (!account.username.trim() || !account.display_name.trim() || !account.role || !account.id && !account.password) { error.value = '账号、姓名、角色和新账号密码不能为空。'; return }; const body = { username: account.username.trim(), display_name: account.display_name.trim(), role: account.role, ...(account.password ? { password: account.password } : {}) }; await run('/api/users' + (account.id ? '/' + account.id : ''), account.id ? 'PUT' : 'POST', body, async () => { resetAccount(); users.value = await getUsers() }) }
 const protectedAccount = (row: UserRow) => row.id === 1 || row.id === user.info.userId
 async function setAccountActive(row: UserRow) {
@@ -230,7 +237,10 @@ async function submitImport() {
   if (importOpen.value && uncertain.value) importOpen.value = false
   else if (importOpen.value) importError.value = error.value
 }
-async function createNavigation() { await run('/api/ui-config/nav', 'POST', { ...newNav }, (row: NavigationItem) => { navigation.value.push(row); originalConfig.set(row.key, JSON.stringify(row)); Object.assign(newNav, emptyNav()); window.dispatchEvent(new Event('labos-navigation-updated')) }) }
+function openNewNavigation() { error.value = ''; navOpen.value = true }
+function resetNewNavigation() { Object.assign(newNav, emptyNav()); navOpen.value = false }
+function closeNewNavigation(done?: () => void) { if (locked.value || newNavDirty.value && !window.confirm('放弃尚未保存的导航？')) return; resetNewNavigation(); done?.() }
+async function createNavigation() { await run('/api/ui-config/nav', 'POST', { ...newNav }, (row: NavigationItem) => { navigation.value.push(row); originalConfig.set(row.key, JSON.stringify(row)); resetNewNavigation(); window.dispatchEvent(new Event('labos-navigation-updated')) }) }
 async function deleteNavigation(row: NavigationItem) { if (!window.confirm(`删除导航“${row.label}”？仅删除菜单配置，不删除业务记录。`)) return; await run('/api/ui-config/nav/' + encodeURIComponent(row.key), 'DELETE', undefined, () => { navigation.value = navigation.value.filter(item => item.key !== row.key); originalConfig.delete(row.key); window.dispatchEvent(new Event('labos-navigation-updated')) }) }
 async function saveConfiguration() {
   if (locked.value || !canWrite.value) return
@@ -243,6 +253,8 @@ onMounted(load)
 </script>
 <style scoped>
 .account-search { flex: 1 1 220px; max-width: 360px; min-width: 0; }
+.configuration-actions { position: sticky; z-index: 5; top: 96px; padding-block: 8px; background: var(--labos-surface); }
 .el-dialog .labos-table { margin-top: 12px; }
+@media (max-width: 767px) { .configuration-actions { top: 56px; } }
 @media (max-width: 520px) { .account-search { flex-basis: 100%; max-width: none; } }
 </style>

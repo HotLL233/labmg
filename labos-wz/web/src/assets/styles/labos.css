@@ -229,6 +229,16 @@ button, a, input, textarea, select { font: inherit; }
   & .el-table__body td:is(.el-table-column--selection, .labos-check-cell) { grid-column: 1; grid-row: 1; }
   & td:is(.el-table-column--selection, .labos-check-cell) .el-checkbox { display: flex; justify-content: center; min-height: 44px; }
 }
+.stock-card-unit { display: none; }
+.stock-list > .art-table > .el-table--scrollable-x {
+  & .el-table__body td:not(.stock-card-field, .labos-name-cell, .labos-action-cell) { display: none; }
+  & .stock-card-unit { display: inline; }
+}
+.labos-checklist > .art-table > .el-table--scrollable-x {
+  & .el-table__body td.receipt-card-secondary,
+  & .el-table__body tr:not(.receipt-card-editing) td.receipt-card-input { display: none; }
+  & .receipt-card-spec { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+}
 @container labos-records (min-width: 640px) {
   .labos-table > .art-table > .el-table--scrollable-x .el-table__body tr { --labos-field-count: 4; }
 }

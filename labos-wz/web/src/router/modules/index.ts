@@ -78,11 +78,11 @@ export const routeModules: AppRouteRecord[] = [{
     },
     {
       path: 'acceptance', name: 'AcceptanceList', component: '/materials/workflow',
-      meta: { title: '验收待办', icon: 'ri:checkbox-circle-line', keepAlive: false }
+      meta: { title: '到货验收', icon: 'ri:checkbox-circle-line', keepAlive: false }
     },
     {
       path: 'issues', name: 'IssueList', component: '/materials/workflow',
-      meta: { title: '领用与借用', icon: 'ri:hand-coin-line', keepAlive: false }
+      meta: { title: '领用／借用', icon: 'ri:hand-coin-line', keepAlive: false }
     },
     {
       path: 'requests/:id', name: 'RequestDetail', component: '/materials/workflow',

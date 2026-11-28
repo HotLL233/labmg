@@ -14,14 +14,14 @@
           <ElTableColumn prop="lineCount" label="总项数" width="64" align="right" />
           <ElTableColumn prop="countedCount" label="已填写" width="64" align="right" />
           <ElTableColumn prop="creatorName" label="创建人" min-width="78" />
-          <ElTableColumn prop="createdAt" label="创建时间" min-width="146" />
+          <ElTableColumn prop="createdAt" label="创建时间" min-width="146"><template #default="{ row }">{{ countDateTime(row.createdAt) }}</template></ElTableColumn>
           <ElTableColumn label="操作" width="76" class-name="labos-action-cell"><template #default="{ row }"><div class="labos-row-actions"><ElButton link type="primary" :disabled="locked" @click="openSheet(row.id)">查看</ElButton></div></template></ElTableColumn>
         </ArtTable>
         <ElPagination v-if="total > 20 || page > 1" v-model:current-page="page" :disabled="locked" :page-size="20" :pager-count="5" :total="total" layout="total, prev, pager, next" @current-change="loadList" />
       </div>
     </template>
     <template v-else>
-      <div class="count-toolbar"><ElButton :disabled="locked" @click="back">返回盘点列表</ElButton><strong>{{ current.title }} · {{ statusName(current.status) }} · v{{ current.version }}</strong><ElButton :disabled="locked" @click="openSheet(current.id)">刷新单据</ElButton><template v-if="current.status==='draft'"><ElButton :disabled="locked || current.lines.length>=200" @click="openPicker(true)">追加批次</ElButton><ElButton type="primary" :disabled="locked || current.lines.some((line: Row) => line.countedQtyM === null)" @click="submit">确认盘点并入账</ElButton><ElButton type="danger" plain :disabled="locked" @click="cancel">作废盘点单</ElButton></template></div>
+      <div class="count-toolbar"><ElButton :disabled="locked" @click="back">返回盘点列表</ElButton><strong>{{ current.title }} · {{ statusName(current.status) }} · v{{ current.version }}</strong><span class="labos-count">已实盘 {{ current.lines.filter((line: Row) => line.countedQtyM !== null).length }} / {{ current.lines.length }} 项</span><ElButton :disabled="locked" @click="openSheet(current.id)">刷新单据</ElButton><template v-if="current.status==='draft'"><ElButton :disabled="locked || current.lines.length>=200" @click="openPicker(true)">追加批次</ElButton><ElButton type="primary" :disabled="locked || current.lines.some((line: Row) => line.countedQtyM === null)" @click="submit">确认盘点并入账</ElButton><ElButton type="danger" plain :disabled="locked" @click="cancel">作废盘点单</ElButton></template></div>
       <ElAlert type="info" :closable="false" title="盘点快照与当前库存不一致时，请刷新对应明细并重新实盘；无差异也会保留盘点记录。" />
       <div class="labos-table labos-record-table">
         <ArtTable :data="current.lines" row-key="id" :show-table-header="false" border empty-height="auto" empty-text="暂无盘点明细">
@@ -75,6 +75,9 @@ const editState=()=>JSON.stringify([counted.value,amount.value,reason.value,unit
 const dirty=computed(()=>(editing.value&&editState()!==editBaseline.value)||(picking.value&&selected.value.length>0))
 useUnsavedChanges({dirty,busy,uncertain:computed(()=>Boolean(pending.value?.uncertain)),onBlocked:(m:string)=>{error.value=m}})
 const warehouseName=(code:string)=>warehouses.value.find(row=>row.code===code)?.name || code
+function countDateTime(value: string | null) {
+  return value ? value.replace('T', ' ').slice(0, 19) : '—'
+}
 const stockColumns = [
   { prop: 'name', label: '物资名称', minWidth: 104, className: 'labos-name-cell' },
   { prop: 'spec', label: '规格', minWidth: 80, showOverflowTooltip: true },

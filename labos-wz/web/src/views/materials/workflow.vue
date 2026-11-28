@@ -76,7 +76,7 @@
           <span v-else>未进入验收</span>
         </template>
         <template #purpose="{ row }">
-          <span class="labos-note" :class="{ 'labos-note-preview': isLongText(row.purpose) }">{{ row.purpose || '—' }}</span>
+          <span class="labos-note issue-purpose-preview" :class="{ 'labos-note-preview': isLongText(row.purpose) }">{{ row.purpose || '—' }}</span>
           <ElButton v-if="isLongText(row.purpose)" link type="primary" class="labos-note-toggle"
             :aria-label="`查看${row.snapshot?.name || '领用记录'}的完整用途`" @click="showFullText('领用用途', row.purpose)">全文</ElButton>
         </template>
@@ -334,3 +334,6 @@ watch(() => route.fullPath, load, { immediate: true })
 watch(() => [form.from, form.to], () => { dateError.value = '' })
 onBeforeUnmount(() => { alive = false; ticket++ })
 </script>
+<style scoped>
+.issue-purpose-preview.labos-note-preview { -webkit-line-clamp: 2; }
+</style>

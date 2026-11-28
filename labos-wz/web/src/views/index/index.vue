@@ -65,7 +65,7 @@ import type { AppRouteRecord } from '@/types/router'
 import MaterialScanner from '@/components/labos/MaterialScanner.vue'
 import { mobileMaterialLabel } from '@/api/material-workbench'
 import { getNavigation } from '@/api/native-admin'
-import { shellNavigation, moduleTitles, pathModule, hasPermission, canOpenModule, type NavigationItem } from '@/api/native-navigation'
+import { shellNavigation, moduleTitles, pathModule, hasPermission, canOpenModule, managementSections, type NavigationItem } from '@/api/native-navigation'
 import { confirmLeave, releaseAfterConfirmedLogout } from '@/composables/useUnsavedChanges'
 
 // Use the same offline Remix icon set as Art Design Pro.
@@ -103,10 +103,7 @@ const materialLinks = computed(() => {
     { path: '/materials/issues', label: '领用／借用' }, { path: '/materials/purchase-catalog', label: '公司存货档案' }, { path: '/materials/tools', label: '物资维护' }
   ]
 })
-const managementLinks = [
-  { path: '/management/accounts', label: '人员账号' }, { path: '/management/roles', label: '角色权限' },
-  { path: '/management/navigation', label: '导航配置' }
-]
+const managementLinks = managementSections.map(({ key, label }) => ({ path: `/management/${key}`, label }))
 // Adapt the permission-filtered, administrator-configured LabOS navigation to Art's menu model.
 const artNavigation = computed<AppRouteRecord[]>(() => navigation.value.map(item => {
   const links = item.target === 'materials' ? materialLinks.value : ['management', 'permissions'].includes(item.target) ? managementLinks : []

@@ -12,18 +12,23 @@
       <div v-if="manifestUrl" class="integration-fields">
         <label>接入地址（填入衡析）<ElInput :model-value="manifestUrl" readonly /></label>
         <ElButton @click="copy(manifestUrl, '接入地址')">复制地址</ElButton>
-        <label>物资费用接口（material-expenses）<ElInput :model-value="datasetUrl" readonly /></label>
-        <ElButton @click="copy(datasetUrl, '费用接口')">复制接口</ElButton>
       </div>
-      <ol class="integration-steps">
-        <li>生成专用令牌。在衡析「数据接入」填入上方地址、来源名称和令牌，测试连接并选择「物资费用」。</li>
-        <li>若接入的是同一批公司物资，沿用原业务范围。跨机器请改用衡析可访问的 HTTPS 地址，并将其加入衡析允许列表。</li>
-      </ol>
       <div class="native-actions">
         <ElButton type="primary" :loading="busy" :disabled="!status" @click="changeCredential('POST')">{{ active ? '轮换令牌' : '生成接入令牌' }}</ElButton>
         <ElButton v-if="active" type="danger" plain :disabled="busy" @click="changeCredential('DELETE')">撤销令牌</ElButton>
         <ElButton :disabled="busy" @click="load">刷新状态</ElButton>
       </div>
+      <details class="integration-help">
+        <summary>接入步骤与费用接口</summary>
+        <ol class="integration-steps">
+          <li>在衡析「数据接入」填入接入地址、来源名称和专用令牌，测试连接并选择「物资费用」。</li>
+          <li>同一批公司物资沿用原业务范围。跨机器时请用衡析可访问的 HTTPS 地址，并将其加入衡析允许列表。</li>
+        </ol>
+        <div v-if="datasetUrl" class="integration-fields">
+          <label>物资费用接口（material-expenses）<ElInput :model-value="datasetUrl" readonly /></label>
+          <ElButton @click="copy(datasetUrl, '费用接口')">复制接口</ElButton>
+        </div>
+      </details>
     </template>
     <ElDialog v-model="showToken" title="复制新接入令牌" width="min(560px, calc(100% - 24px))" :close-on-click-modal="false" @close="issuedToken = ''">
       <p>令牌仅展示这一次。请复制到衡析的专用令牌字段，不要放在 URL、聊天记录或日志里。</p>
@@ -95,5 +100,7 @@ onMounted(load)
 .integration-fields label { display: grid; gap: 4px; }
 .integration-steps { list-style: decimal; padding-inline-start: 24px; margin: 16px 0; }
 .integration-steps li + li { margin-top: 6px; }
+.integration-help { margin-top: 16px; padding-top: 12px; border-top: 1px solid var(--labos-border); }
+.integration-help > summary { cursor: pointer; }
 @media (max-width: 520px) { .integration-fields { grid-template-columns: minmax(0, 1fr); } .integration-fields .el-button { justify-self: start; } }
 </style>

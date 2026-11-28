@@ -6,12 +6,15 @@
     <div class="labos-list-toolbar">
       <span class="labos-count" role="status">{{ loading ? '正在读取记录' : error ? '读取未完成' : loaded ? `共 ${total} 条记录` : '' }}</span>
       <div class="labos-list-actions">
-        <ElButton v-if="inventory && (meta?.openingClosed ? meta.capabilities.adjustStock : meta?.capabilities.initialize) && meta?.capabilities.advancedRead" type="primary" :icon="Plus" @click="router.push('/materials/quick-opening')">{{ meta.openingClosed ? '快速存量补录' : '期初快速建库' }}</ElButton>
-        <ElButton v-if="inventory && meta?.capabilities.advancedRead && (meta.openingClosed ? meta.capabilities.adjustStock : meta.capabilities.initialize)" @click="router.push({ path: '/materials/tools', query: { mode: 'openings' } })">{{ meta.openingClosed ? '存量补录导入' : '期初盘库导入' }}</ElButton>
-        <ElButton v-if="inventory" @click="router.push('/materials/families')">按品种汇总</ElButton>
+        <ElButton v-if="inventory && canOpenStock && !narrow" type="primary" :icon="Plus" @click="openStockAction('opening')">{{ openingLabel }}</ElButton>
+        <ElButton v-if="inventory && canOpenStock && !narrow" @click="openStockAction('import')">{{ importLabel }}</ElButton>
+        <ElButton v-if="inventory && !narrow" @click="openStockAction('families')">按品种汇总</ElButton>
         <ElDropdown v-if="inventory" trigger="click" @command="openStockAction">
           <ElButton>库存管理<ElIcon class="el-icon--right"><ArrowDown /></ElIcon></ElButton>
           <template #dropdown><ElDropdownMenu>
+            <ElDropdownItem v-if="narrow && canOpenStock" command="opening">{{ openingLabel }}</ElDropdownItem>
+            <ElDropdownItem v-if="narrow && canOpenStock" command="import">{{ importLabel }}</ElDropdownItem>
+            <ElDropdownItem v-if="narrow" command="families">按品种汇总</ElDropdownItem>
             <ElDropdownItem v-if="meta?.capabilities.adjustStock && meta?.capabilities.viewAmount" command="count">库存盘点</ElDropdownItem>
             <ElDropdownItem v-if="meta?.capabilities.adjustStock && meta?.capabilities.issueStock && meta?.capabilities.advancedRead" command="incident">物资异常</ElDropdownItem>
             <ElDropdownItem command="catalog">物资档案</ElDropdownItem>
@@ -34,7 +37,7 @@
       <p>{{ error }}</p><ElButton :icon="Refresh" @click="load">重新查询</ElButton>
       <ElButton v-if="pagination.current > 1" @click="changePage(1)">返回第1页</ElButton>
     </div>
-    <div v-else class="labos-table labos-record-table">
+    <div v-else class="labos-table labos-record-table" :class="{ 'stock-list': inventory }">
       <ArtTable :data="rows" :columns="columns" :loading="loading" row-key="id"
         :show-table-header="false" :pagination="pagination" :pagination-options="paginationOptions"
         :empty-text="emptyText" :border="true" empty-height="auto"
@@ -45,7 +48,7 @@
         <template #stockDate="{ row }">
           <span class="labos-number">{{ dateText(row.firstMovementAt) }}</span>
         </template>
-        <template #qtyM="{ row }"><strong>{{ formatScaled(row.qtyM) }}</strong></template>
+        <template #qtyM="{ row }"><strong>{{ formatScaled(row.qtyM) }}</strong><span class="stock-card-unit"> {{ row.unit }}</span></template>
         <template #number="{ value }">{{ formatScaled(value ?? 0) }}</template>
         <template #materialStatus="{ row }">
           <template v-if="row.openedBottles?.length === 1">
@@ -88,6 +91,7 @@
 <script setup lang="ts">
 import { computed, inject, onBeforeUnmount, reactive, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
+import { useMediaQuery } from '@vueuse/core'
 import { Refresh, Close, Setting, Camera, ArrowDown, Plus } from '@element-plus/icons-vue'
 import ArtTable from '@/components/core/tables/art-table/index.vue'
 import ArtSearchBar, { type SearchFormItem } from '@/components/core/forms/art-search-bar/index.vue'
@@ -100,10 +104,12 @@ import type { ColumnOption } from '@/types/component'
 
 const route = useRoute()
 const router = useRouter()
+const narrow = useMediaQuery('(max-width: 767px)')
 const openScanner = inject('labos-open-scanner', () => {})
 function openStockAction(action: string) {
-  const paths: Record<string, string> = { count: '/materials/inventory-counts', incident: '/materials/incidents', catalog: '/materials/catalog' }
+  const paths: Record<string, string> = { count: '/materials/inventory-counts', incident: '/materials/incidents', catalog: '/materials/catalog', opening: '/materials/quick-opening', families: '/materials/families' }
   if (action === 'batch') return router.push({ path: '/materials/tools', query: { mode: 'batches' } })
+  if (action === 'import') return router.push({ path: '/materials/tools', query: { mode: 'openings' } })
   if (paths[action]) return router.push(paths[action])
 }
 const inventory = computed(() => route.name === 'Inventory')
@@ -119,6 +125,9 @@ const trackingLabels: Record<string, string> = { unit: '逐件', quantity: '数�
 const categories = computed(() => meta.value?.categories ?? [])
 const regions = computed(() => meta.value?.regions ?? [])
 const meta = ref<Meta | null>(null)
+const canOpenStock = computed(() => meta.value?.capabilities.advancedRead && (meta.value.openingClosed ? meta.value.capabilities.adjustStock : meta.value.capabilities.initialize))
+const openingLabel = computed(() => meta.value?.openingClosed ? '快速存量补录' : '期初快速建库')
+const importLabel = computed(() => meta.value?.openingClosed ? '存量补录导入' : '期初盘库导入')
 let ticket = 0
 let alive = true
 
@@ -156,17 +165,17 @@ const searchItems = computed<SearchFormItem[]>(() => [
 const columns = computed<ColumnOption[]>(() => inventory.value ? [
   { prop: 'stockDate', label: '入库日期', width: 92, useSlot: true, className: 'labos-date-cell' },
   { prop: 'name', label: '物资名称', minWidth: 100, useSlot: true, className: 'labos-name-cell' },
-  { prop: 'qtyM', label: '在库', width: 50, align: 'right', useSlot: true },
+  { prop: 'qtyM', label: '在库', width: 50, align: 'right', useSlot: true, className: 'stock-card-field' },
   { prop: 'borrowedQtyM', label: '借出未还', width: 72, align: 'right', useSlot: true, slotName: 'number' },
   { prop: 'ownedQtyM', label: '在库＋借出', width: 80, align: 'right', useSlot: true, slotName: 'number' },
   ...(rows.value.some(row => row.damagedQtyM) ? [{ prop: 'damagedQtyM', label: '损坏', width: 44, align: 'right', useSlot: true, slotName: 'number' }] : []),
   ...(rows.value.some(row => row.lostQtyM) ? [{ prop: 'lostQtyM', label: '丢失／报废', width: 80, align: 'right', useSlot: true, slotName: 'number' }] : []),
-  { prop: 'spec', label: '规格', minWidth: 82, showOverflowTooltip: true },
+  { prop: 'spec', label: '规格', minWidth: 82, showOverflowTooltip: true, className: 'stock-card-field' },
   { prop: 'unit', label: '单位', width: 44 },
   { prop: 'manufacturer', label: '厂家', minWidth: 72, formatter: row => row.manufacturer || '—' },
-  { prop: 'location', label: '存放位置', minWidth: 86, formatter: row => row.location || '—', showOverflowTooltip: true },
-  { prop: 'expiryDate', label: '有效期', width: 90, formatter: row => row.expiryDate || '—', className: 'labos-date-cell' },
-  { prop: 'materialStatus', label: '物资状态', minWidth: 118, useSlot: true },
+  { prop: 'location', label: '存放位置', minWidth: 86, formatter: row => row.location || '未设置', showOverflowTooltip: true, className: 'stock-card-field' },
+  { prop: 'expiryDate', label: '有效期', width: 90, formatter: row => row.expiryDate || '未填写', className: 'labos-date-cell stock-card-field' },
+  { prop: 'materialStatus', label: '物资状态', minWidth: 118, useSlot: true, className: 'stock-card-field' },
   { prop: 'note', label: '备注', minWidth: 68, useSlot: true, className: 'labos-card-wide' },
   ...(meta.value?.capabilities.createIssue ? [{ prop: 'stockActions', label: '操作', width: 94, useSlot: true, className: 'labos-action-cell' }] : [])
 ] : [

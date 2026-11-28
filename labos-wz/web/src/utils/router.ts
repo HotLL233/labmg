@@ -10,6 +10,7 @@ import AppConfig from '@/config'
 import NProgress from 'nprogress'
 import 'nprogress/nprogress.css'
 import i18n, { $t } from '@/locales'
+import { moduleTitles, pathModule } from '@/api/native-navigation'
 
 /** 扩展的路由配置类型 */
 export type AppRouteRecordRaw = RouteRecordRaw & {
@@ -30,11 +31,14 @@ export const configureNProgress = () => {
  * 设置页面标题，根据路由元信息和系统信息拼接标题
  * @param to 当前路由对象
  */
+export const routeDisplayTitle = (to: RouteLocationNormalized) =>
+  (to.name === 'BusinessRecords' && moduleTitles[pathModule(to.path)]) || String(to.meta.title || '')
+
 export const setPageTitle = (to: RouteLocationNormalized): void => {
-  const { title } = to.meta
+  const title = routeDisplayTitle(to)
   if (title) {
     setTimeout(() => {
-      document.title = `${formatMenuTitle(String(title))} - ${AppConfig.systemInfo.name}`
+      document.title = `${formatMenuTitle(title)} - ${AppConfig.systemInfo.name}`
     }, 150)
   }
 }

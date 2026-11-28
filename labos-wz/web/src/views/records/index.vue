@@ -59,10 +59,10 @@
         <div class="records-calibration-summary"><span>校准到期</span><strong>{{ calibrationText(selected) }}</strong></div>
         <AssetServiceTimeline :key="selected.id" :asset="selected" :locked="busy || uncertain" @updated="selected = $event" />
       </template>
-      <component :is="module === 'assets' ? 'details' : 'div'" :class="{ 'records-fold': module === 'assets' }">
-        <summary v-if="module === 'assets'">设备基本资料</summary>
+      <details v-if="module === 'assets'" class="records-fold">
+        <summary>设备基本资料</summary>
         <dl class="labos-fields"><div v-for="field in detailFields" :key="field[0]" :class="{ 'labos-field-wide': field[1].length > 60 || field[1].includes('\n') }"><dt>{{ field[0] }}</dt><dd>{{ field[1] || '—' }}</dd></div></dl>
-      </component>
+      </details>
 
       <section v-if="module === 'templates' && templateFields.length" class="records-section">
         <h3>在线填写模板</h3>
@@ -88,6 +88,10 @@
           <ElButton :icon="Upload" :disabled="!pickedFile || busy || uncertain" :loading="busy" @click="upload">上传附件</ElButton>
         </div>
       </component>
+      <details v-if="module !== 'assets'" class="records-fold">
+        <summary>模板档案信息</summary>
+        <dl class="labos-fields"><div v-for="field in detailFields" :key="field[0]" :class="{ 'labos-field-wide': field[1].length > 60 || field[1].includes('\n') }"><dt>{{ field[0] }}</dt><dd>{{ field[1] || '—' }}</dd></div></dl>
+      </details>
     </template>
 
     <template v-else>
