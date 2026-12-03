@@ -11,6 +11,8 @@
 
 从 **0.1.8** 起，`manifest` 通过 `datasets: ["material-expenses"]` 声明支持衡析自动同步。调用 `GET /api/lab/integration/v1/material-expenses?afterId=0&limit=200` 读取完整快照，不传 `month`；衡析保存接入后自动读取，不需要逐月审批。旧版客户端使用的 `materialExpensesPath`、带 `month=YYYY-MM` 请求和 `inventory` 均保持兼容。
 
+从 **0.1.12** 起，`manifest` 同时声明 `material-outbound`。调用 `GET /api/lab/integration/v1/material-outbound?afterId=0&limit=200` 可读取已实际发放的领用／借用出库明细；接口使用同一枚物资费用专用令牌，完整快照金额固定为 `"0"`，数量为物资计量单位字符串。出库记录来自已过账的 `lab_issue_item`，不把待办申请或库存余额当作出库；返回的 `documentNo` 为 `LY-<issue_item_id>`。
+
 调用费用 API 时把专用令牌放在 `X-LabOS-Integration-Token` 请求头，不要放在地址栏、请求日志或 RuoYi 的用户登录 `Authorization` 头里。
 
 1. 部署包含 `071-material-expense-credential.sql` 的版本后，以系统管理员登录 LabOS，打开 **系统管理 → API 接入**，复制接入地址并生成专用令牌。令牌仅在生成成功时展示一次，服务端只保存 SHA-256 摘要。

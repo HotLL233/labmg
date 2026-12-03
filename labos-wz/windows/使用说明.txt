@@ -1,4 +1,4 @@
-LabOS 物资管理独立版 0.1.11 · Windows x64
+LabOS 物资管理独立版 0.1.12 · Windows x64
 
 1. 在独立目录安装。默认程序目录为 %LOCALAPPDATA%\Programs\LabOS-WZ，数据目录为 %LOCALAPPDATA%\LabOS-WZ\Data。首次启动按提示设置 admin 密码。托盘支持打开网页、启动、停止、设置和查看日志。
 2. 网页地址默认为 http://127.0.0.1:8188。后端、数据库、缓存端口分别为 18180、55433、56380。当前用户登录自启注册为 LabOS-WZ。升级沿用本独立版的数据目录，卸载保留数据。

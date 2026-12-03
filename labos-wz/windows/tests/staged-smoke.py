@@ -150,7 +150,7 @@ try:
         assert request(credential,token=ordinary_token,method=method)[0]==403
     status,raw=request(credential,token=token)
     settings=json.loads(raw)['data'];assert status==200 and 'token' not in settings
-    status,raw=request(settings['manifestPath']);assert status==200 and json.loads(raw)['data']['datasets']==['material-expenses']
+    status,raw=request(settings['manifestPath']);assert status==200 and json.loads(raw)['data']['datasets']==['material-expenses','material-outbound']
     assert request(feed,token=token)[0]==401
     status,raw=request(credential,token=token,method='POST');assert status==200
     issued=json.loads(raw)['data']['token'];assert len(issued)==43

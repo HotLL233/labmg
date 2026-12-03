@@ -1,6 +1,8 @@
 package com.ruoyi.lab.service;
 
 import com.ruoyi.common.exception.ServiceException;
+import com.alibaba.fastjson2.JSON;
+import java.math.BigDecimal;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
@@ -15,6 +17,7 @@ import java.util.HexFormat;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.UUID;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -31,6 +34,7 @@ public class MaterialExpenseFeed {
     private final String deploymentDigest;
     private final String firstMonth;
     private final Map<SnapshotKey, Snapshot> snapshots = new LinkedHashMap<>();
+    private final Map<SnapshotKey, OutboundSnapshot> outboundSnapshots = new LinkedHashMap<>();
 
     public MaterialExpenseFeed(JdbcTemplate db, @Value("${LABOS_MATERIAL_EXPENSES_TOKEN_SHA256:}") String digest,
                                @Value("${LABOS_MATERIAL_EXPENSES_FIRST_MONTH:}") String firstMonth) {
@@ -78,13 +82,60 @@ public class MaterialExpenseFeed {
             ON CONFLICT (singleton) DO UPDATE SET sha256=EXCLUDED.sha256
             """, value);
         snapshots.clear();
+        outboundSnapshots.clear();
     }
 
     public synchronized Map<String, Object> authorizedPage(String token, String month, String snapshot, long afterId, int limit) {
+        return page(authorize(token), month, snapshot, afterId, limit);
+    }
+
+    public synchronized Map<String, Object> authorizedOutboundPage(String token, String snapshot, long afterId, int limit) {
+        String credential = authorize(token);
+        if (limit < 1 || limit > 200 || afterId < 0 || (snapshot.isEmpty() && afterId != 0))
+            throw new ServiceException("分页参数无效", 400);
+        Instant now = Instant.now();
+        outboundSnapshots.values().removeIf(saved -> !saved.expires().isAfter(now));
+        OutboundSnapshot saved;
+        int start = 0;
+        YearMonth through = YearMonth.now(ZoneId.of("Asia/Shanghai"));
+        if (snapshot.isEmpty()) {
+            List<Outbound> rows = db.query("""
+                SELECT x.id,x.qty_m,i.processed_at::date::text AS business_date,i.purpose,c.name AS item_name,
+                       coalesce(u.user_name,'') AS employee_code,coalesce(i.recipient_name,u.nick_name,'') AS employee_name
+                FROM lab_issue_item x JOIN lab_issue i ON i.id=x.issue_id
+                JOIN lab_stock s ON s.id=x.stock_id JOIN lab_material c ON c.id=s.material_id
+                LEFT JOIN sys_user u ON u.user_id=i.recipient_id
+                WHERE i.status='issued' AND i.processed_at IS NOT NULL
+                ORDER BY x.id LIMIT ?
+                """, (row, index) -> new Outbound(row.getLong("id"), row.getLong("qty_m"), row.getString("business_date"),
+                    row.getString("purpose"), row.getString("item_name"), row.getString("employee_code"), row.getString("employee_name")), MAX_ROWS + 1);
+            if (rows.size() > MAX_ROWS) throw new ServiceException("出库记录超出快照上限", 422);
+            snapshot = UUID.randomUUID().toString().replace("-", "");
+            saved = new OutboundSnapshot(through.toString(), List.copyOf(rows), Instant.now().plusSeconds(600));
+            if (rows.size() > limit) {
+                if (outboundSnapshots.size() >= 8) outboundSnapshots.remove(outboundSnapshots.keySet().iterator().next());
+                outboundSnapshots.put(new SnapshotKey(credential, snapshot), saved);
+            }
+        } else {
+            saved = outboundSnapshots.get(new SnapshotKey(credential, snapshot));
+            if (saved == null) throw new ServiceException("出库快照已失效，请重新读取", 409);
+            int index = Collections.binarySearch(saved.rows(), new Outbound(afterId, 0, "", "", "", "", ""), Outbound.BY_ID);
+            if (index < 0 || index + 1 == saved.rows().size()) throw new ServiceException("出库快照分页游标无效", 400);
+            start = index + 1;
+        }
+        int end = Math.min(start + limit, saved.rows().size());
+        boolean more = end < saved.rows().size();
+        return new LinkedHashMap<>(Map.of("snapshot", snapshot, "firstMonth", saved.firstMonth(),
+            "throughMonth", saved.through(), "totalCount", saved.rows().size(), "totalAmountCents", "0",
+            "hasMore", more, "nextAfterId", Long.toString(end > start ? saved.rows().get(end - 1).id() : afterId),
+            "items", saved.rows().subList(start, end).stream().map(Outbound::json).toList()));
+    }
+
+    private String authorize(String token) {
         if (token == null || !token.matches("[A-Za-z0-9_-]{43,128}")) throw invalidCredential();
         String credential = managedDigest(deploymentDigest);
         if (credential == null || !MessageDigest.isEqual(HexFormat.of().parseHex(credential), digest(token))) throw invalidCredential();
-        return page(credential, month, snapshot, afterId, limit);
+        return credential;
     }
 
     private static ServiceException invalidCredential() {
@@ -158,7 +209,23 @@ public class MaterialExpenseFeed {
     private record Expense(long id, String date, long cents, String documentNo) {
         Map<String, String> json() {
             return Map.of("id", Long.toString(id), "businessDate", date, "state", "accrued",
-                "amountCents", Long.toString(cents), "documentNo", documentNo);
+                "amountCents", Long.toString(cents), "documentNo", documentNo == null ? "" : documentNo);
         }
+    }
+
+    private record Outbound(long id, long quantity, String date, String purpose, String itemName, String employeeCode, String employeeName) {
+        private static final Comparator<Outbound> BY_ID = Comparator.comparingLong(Outbound::id);
+        Map<String, String> json() {
+            var result = new LinkedHashMap<String, String>();
+            result.put("id", Long.toString(id)); result.put("businessDate", date); result.put("state", "accrued");
+            result.put("amountCents", "0"); result.put("quantity", BigDecimal.valueOf(quantity, 3).stripTrailingZeros().toPlainString());
+            result.put("itemName", itemName); result.put("category", ""); result.put("employeeCode", employeeCode);
+            result.put("employeeName", employeeName); result.put("project", purpose); result.put("documentNo", "LY-" + id);
+            return result;
+        }
+    }
+
+    private record OutboundSnapshot(String through, List<Outbound> rows, Instant expires) {
+        String firstMonth() { return rows.stream().map(Outbound::date).min(String::compareTo).map(value -> value.substring(0, 7)).orElse(through); }
     }
 }

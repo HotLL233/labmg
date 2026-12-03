@@ -38,10 +38,15 @@ class MaterialExpenseFeedTest {
         assertEquals(401, controller.materialExpenses("B".repeat(43), "2024-04", "", 0, 20).getStatusCode().value());
         assertEquals(401, new MaterialIntegrationController(null, new MaterialExpenseFeed(db, "", ""))
             .materialExpenses(TOKEN, "2024-04", "", 0, 20).getStatusCode().value());
+        assertEquals(401, controller.materialOutbound(null, "", 0, 20).getStatusCode().value());
+        assertEquals(401, controller.materialOutbound("B".repeat(43), "", 0, 20).getStatusCode().value());
         assertEquals(400, controller.materialExpenses(TOKEN, "2024-13", "", 0, 20).getStatusCode().value());
         assertEquals(409, controller.materialExpenses(TOKEN, "2024-04", "unknown", 1, 20).getStatusCode().value());
+        assertEquals(400, controller.materialOutbound(TOKEN, "", 1, 20).getStatusCode().value());
+        assertEquals(400, controller.materialOutbound(TOKEN, "", 0, 0).getStatusCode().value());
         assertTrue(controller.manifest().toString().contains("materialExpensesPath"));
-        assertTrue(controller.manifest().toString().contains("datasets=[material-expenses]"));
+        assertTrue(controller.manifest().toString().contains("materialOutboundPath"));
+        assertTrue(controller.manifest().toString().contains("datasets=[material-expenses, material-outbound]"));
     }
 
     @Test @EnabledIfEnvironmentVariable(named="LABOS_FEED_TEST_JDBC", matches="jdbc:postgresql://127\\.0\\.0\\.1:56547/postgres")

@@ -58,7 +58,8 @@ public class MaterialIntegrationController {
         return AjaxResult.success(Map.of("appId", "labos-wz", "name", "LabOS 物资管理", "apiVersion", 1,
             "roles", List.of("admin", "LAB_MANAGER", "MATERIAL", "common"),
             "inventoryPath", PATH + "/inventory", "materialExpensesPath", PATH + "/material-expenses",
-            "datasets", List.of("material-expenses")));
+            "materialOutboundPath", PATH + "/material-outbound",
+            "datasets", List.of("material-expenses", "material-outbound")));
     }
 
     @Anonymous
@@ -69,6 +70,20 @@ public class MaterialIntegrationController {
             @RequestParam(defaultValue="0") long afterId, @RequestParam(defaultValue="100") int limit) {
         try {
             return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(AjaxResult.success(expenses.authorizedPage(token, month, snapshot, afterId, limit)));
+        } catch (ServiceException e) {
+            int code = e.getCode() == null ? 422 : e.getCode();
+            return ResponseEntity.status(code).cacheControl(CacheControl.noStore()).body(AjaxResult.error(code, e.getMessage()));
+        }
+    }
+
+    @Anonymous
+    @GetMapping("/material-outbound")
+    public ResponseEntity<AjaxResult> materialOutbound(
+            @RequestHeader(value="X-LabOS-Integration-Token", required=false) String token,
+            @RequestParam(defaultValue="") String snapshot,
+            @RequestParam(defaultValue="0") long afterId, @RequestParam(defaultValue="100") int limit) {
+        try {
+            return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(AjaxResult.success(expenses.authorizedOutboundPage(token, snapshot, afterId, limit)));
         } catch (ServiceException e) {
             int code = e.getCode() == null ? 422 : e.getCode();
             return ResponseEntity.status(code).cacheControl(CacheControl.noStore()).body(AjaxResult.error(code, e.getMessage()));

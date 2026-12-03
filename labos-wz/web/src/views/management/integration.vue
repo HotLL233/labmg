@@ -4,7 +4,7 @@
       <h2 id="integration-title">衡析 · 公司运营接入</h2>
       <ElTag :type="status === 'managed' || status === 'deployment' ? 'success' : 'info'">{{ statusLabel }}</ElTag>
     </div>
-    <p>只读发布已确认的物资验收费用。衡析验证连接后自动同步完整快照，不用选择月份或配置字段映射。</p>
+    <p>只读发布已确认的物资验收费用和已实际发放的领用／借用出库明细。衡析验证连接后自动同步完整快照，不用选择月份或配置字段映射。</p>
     <p v-if="error" class="labos-error" role="alert">{{ error }}</p>
     <p v-if="notice" class="native-status" role="status">{{ notice }}</p>
     <p v-if="!canManage">只有系统管理员可以查看接入状态和管理令牌。</p>
