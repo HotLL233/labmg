@@ -1,0 +1,4 @@
+Remix Icon 4.8.0, by Remix Design, is distributed under Apache License 2.0.
+This product includes a subset of icons from @iconify-json/ri 1.2.10.
+Original project: https://github.com/Remix-Design/RemixIcon
+The icons were converted to Iconify JSON; see Apache-2.0.txt.

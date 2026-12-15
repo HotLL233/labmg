@@ -1,0 +1,955 @@
+use crate::auth::AuthUser;
+use crate::db::audit_event;
+use crate::error::{ajax_ok, AppError};
+use crate::handlers::materials::{next_number, parse_page_params};
+use crate::state::AppState;
+use axum::{
+    extract::{Path, Query, State},
+    Json,
+};
+use chrono::Utc;
+use serde_json::{json, Value};
+use std::collections::HashMap;
+
+const HEADER_SQL: &str = "SELECT r.id, r.no, r.title, r.purpose, \
+    CASE WHEN r.status IN ('partial','completed') THEN 'submitted' ELSE r.status END, \
+    r.version, r.revision, r.created_by, u.nick_name, r.collaborative_department_id, \
+    COALESCE(cd.dept_name, ''), r.created_at::text, \
+    r.collaborative_deadline::text, \
+    COALESCE(r.collaborative_deadline > clock_timestamp(), r.collaborative_department_id IS NOT NULL), \
+    r.submitted_by, su.nick_name, r.submitted_at::text, \
+    r.cancelled_by, r.cancelled_at::text, r.cancel_reason, \
+    r.review_required, r.review_requested_by, r.review_requested_at::text, COALESCE(ru.nick_name,''), \
+    r.review_returned_by, r.review_returned_at::text, COALESCE(vu.nick_name,''), r.review_return_reason, \
+    r.review_approved_by, r.review_approved_at::text, COALESCE(au.nick_name,''), \
+    COALESCE(r.scope, '') \
+    FROM lab_request r JOIN sys_user u ON u.user_id = r.created_by \
+    LEFT JOIN sys_user su ON su.user_id = r.submitted_by \
+    LEFT JOIN sys_dept cd ON cd.dept_id = r.collaborative_department_id \
+    LEFT JOIN sys_user ru ON ru.user_id = r.review_requested_by \
+    LEFT JOIN sys_user vu ON vu.user_id = r.review_returned_by \
+    LEFT JOIN sys_user au ON au.user_id = r.review_approved_by";
+
+fn map_header(r: &postgres::Row) -> Value {
+    json!({
+        "id": r.get::<_, i64>(0),
+        "no": r.get::<_, String>(1),
+        "title": r.get::<_, String>(2),
+        "description": r.get::<_, String>(3),
+        "status": r.get::<_, String>(4),
+        "version": r.get::<_, i32>(5),
+        "revision": r.get::<_, i32>(6),
+        "createdBy": r.get::<_, i64>(7),
+        "creatorName": r.get::<_, String>(8),
+        "collaborativeDepartmentId": r.get::<_, Option<i64>>(9),
+        "collaborativeDepartmentName": r.get::<_, String>(10),
+        "createdAt": r.get::<_, String>(11),
+        "collaborativeDeadline": r.get::<_, Option<String>>(12),
+        "collaborativeOpen": r.get::<_, bool>(13),
+        "submittedBy": r.get::<_, Option<i64>>(14),
+        "submittedName": r.get::<_, Option<String>>(15),
+        "submittedAt": r.get::<_, Option<String>>(16),
+        "cancelledBy": r.get::<_, Option<i64>>(17),
+        "cancelledAt": r.get::<_, Option<String>>(18),
+        "cancelReason": r.get::<_, Option<String>>(19),
+        "reviewRequired": r.get::<_, bool>(20),
+        "reviewRequestedBy": r.get::<_, Option<i64>>(21),
+        "reviewRequestedAt": r.get::<_, Option<String>>(22),
+        "reviewRequestedName": r.get::<_, String>(23),
+        "reviewReturnedBy": r.get::<_, Option<i64>>(24),
+        "reviewReturnedAt": r.get::<_, Option<String>>(25),
+        "reviewReturnedName": r.get::<_, String>(26),
+        "reviewReturnReason": r.get::<_, Option<String>>(27),
+        "reviewApprovedBy": r.get::<_, Option<i64>>(28),
+        "reviewApprovedAt": r.get::<_, Option<String>>(29),
+        "reviewApprovedName": r.get::<_, String>(30),
+        "scope": r.get::<_, String>(31),
+    })
+}
+
+fn with_request_flags(mut hdr: Value, uid: i64, is_admin: bool, is_lab_mgr: bool, can_review: bool, can_submit_perm: bool, can_cancel_perm: bool, can_basic: bool, item_count: i64) -> Value {
+    let status = hdr["status"].as_str().unwrap_or("").to_string();
+    let created_by = hdr["createdBy"].as_i64().unwrap_or(0);
+    let is_owner = created_by == uid || is_admin;
+    let review_required = hdr["reviewRequired"].as_bool().unwrap_or(true);
+    let review_requested = !hdr["reviewRequestedAt"].is_null();
+    let review_approved = !hdr["reviewApprovedAt"].is_null();
+    let review_returned = !hdr["reviewReturnedAt"].is_null();
+
+    let review_state = if status != "draft" {
+        status.clone()
+    } else if review_approved {
+        "review_approved".to_string()
+    } else if review_requested {
+        "pending_review".to_string()
+    } else if review_returned {
+        "returned".to_string()
+    } else {
+        "draft".to_string()
+    };
+
+    let can_add_item = status == "draft" && !review_requested && (is_owner || can_basic);
+    let can_delete = status == "draft" && !review_requested && is_owner;
+    let can_request_review = status == "draft" && review_required && !review_requested && !review_approved && item_count > 0 && is_owner;
+    let can_withdraw_review = status == "draft" && review_requested && !review_approved && is_owner;
+    let can_approve_review = status == "draft" && review_requested && !review_approved && (is_admin || (is_lab_mgr && can_review));
+    let can_return_review = can_approve_review;
+    let can_submit = status == "draft" && item_count > 0 && (!review_required || review_approved || is_admin) && (is_admin || can_submit_perm || can_basic);
+    let can_cancel = status == "submitted" && (is_owner || can_cancel_perm || is_admin);
+
+    if let Some(map) = hdr.as_object_mut() {
+        map.insert("reviewState".into(), json!(review_state));
+        map.insert("itemCount".into(), json!(item_count));
+        map.insert("canAddItem".into(), json!(can_add_item));
+        map.insert("canDelete".into(), json!(can_delete));
+        map.insert("canRequestReview".into(), json!(can_request_review));
+        map.insert("canWithdrawReview".into(), json!(can_withdraw_review));
+        map.insert("canApproveReview".into(), json!(can_approve_review));
+        map.insert("canReturnReview".into(), json!(can_return_review));
+        map.insert("canSubmit".into(), json!(can_submit));
+        map.insert("canCancel".into(), json!(can_cancel));
+    }
+    hdr
+}
+
+fn load_lines(conn: &mut postgres::Client, request_id: i64) -> Result<Vec<Value>, postgres::Error> {
+    let rows = conn.query(
+        "SELECT l.id, l.material_id, \
+         COALESCE(l.snapshot->>'code', COALESCE(m.code, '')), \
+         COALESCE(l.snapshot->>'name', COALESCE(m.name, '')), \
+         COALESCE(l.snapshot->>'spec', COALESCE(m.specification, '')), \
+         COALESCE(l.snapshot->>'unit', COALESCE(m.unit, '')), \
+         l.category_id, COALESCE(c.name, ''), l.region_id, COALESCE(g.name, ''), COALESCE(l.warehouse, 'MAIN'), \
+         l.qty_m, COALESCE(l.received_m, 0), 0::bigint, COALESCE(l.closed_m, 0), \
+         COALESCE(l.purpose, ''), COALESCE(l.manufacturer, ''), COALESCE(l.snapshot::text, '{}'), \
+         COALESCE(l.author_id, r.created_by), COALESCE(u.nick_name, '') \
+         FROM lab_request_line l \
+         JOIN lab_request r ON r.id = l.request_id \
+         LEFT JOIN lab_material m ON m.id = l.material_id \
+         LEFT JOIN sys_user u ON u.user_id = COALESCE(l.author_id, r.created_by) \
+         LEFT JOIN lab_material_category c ON c.id = l.category_id \
+         LEFT JOIN lab_material_region g ON g.id = l.region_id \
+         WHERE l.request_id = $1 ORDER BY l.id",
+        &[&request_id],
+    )?;
+    Ok(rows
+        .into_iter()
+        .map(|r| {
+            let snap: Value = serde_json::from_str(&r.get::<_, String>(17)).unwrap_or_else(|_| json!({}));
+            let qty_m: i64 = r.get(11);
+            let received_m: i64 = r.get(12);
+            let rejected_m: i64 = r.get(13);
+            let closed_m: i64 = r.get(14);
+            let remaining_m = (qty_m - received_m - closed_m).max(0);
+            json!({
+                "id": r.get::<_, i64>(0),
+                "catalogId": r.get::<_, Option<i64>>(1),
+                "code": r.get::<_, String>(2),
+                "name": r.get::<_, String>(3),
+                "spec": r.get::<_, String>(4),
+                "unit": r.get::<_, String>(5),
+                "categoryId": r.get::<_, Option<i64>>(6),
+                "categoryName": r.get::<_, String>(7),
+                "regionId": r.get::<_, Option<i64>>(8),
+                "regionName": r.get::<_, String>(9),
+                "warehouse": r.get::<_, String>(10),
+                "qtyM": qty_m,
+                "receivedM": received_m,
+                "acceptedQtyM": received_m,
+                "rejectedM": rejected_m,
+                "closedM": closed_m,
+                "remainingQtyM": remaining_m,
+                "snapshot": snap,
+                "authorId": r.get::<_, i64>(18),
+                "authorName": r.get::<_, String>(19),
+            })
+        })
+        .collect())
+}
+
+pub async fn list(
+    State(state): State<AppState>,
+    auth: AuthUser,
+    Query(q): Query<HashMap<String, String>>,
+) -> Result<Json<Value>, AppError> {
+    auth.require_any_permi(&["materials:basic"])?;
+    let (page, size) = parse_page_params(q.get("page").map(String::as_str), q.get("pageSize").map(String::as_str), 20, 200)?;
+    let status = q.get("status").map(String::as_str).unwrap_or("").trim().to_string();
+    let search = q.get("q").map(|s| s.trim().to_string()).unwrap_or_default();
+    let across = auth.is_admin() || auth.has_permi("materials:read");
+    let uid = auth.user_id();
+    let dept_id = auth.dept_id();
+    let is_admin = auth.is_admin();
+    let is_lab_mgr = auth.has_role("LAB_MANAGER");
+    let can_review = auth.has_permi("materials:request:review");
+    let can_submit_perm = auth.has_permi("materials:request:submit");
+    let can_cancel_perm = auth.has_permi("materials:request:cancel");
+    let can_basic = auth.has_permi("materials:basic");
+
+    let res = state
+        .db
+        .run(move |conn| {
+            let vis_cond = if across {
+                ""
+            } else {
+                " AND (r.created_by = $3 OR ($4::bigint IS NOT NULL AND r.collaborative_department_id = $4))"
+            };
+            let status_cond = match status.as_str() {
+                "submitted" => " AND r.status IN ('submitted','partial','completed')",
+                "" => "",
+                _ => " AND r.status = $5",
+            };
+            let where_sql = format!(
+                " WHERE ($1 = '' OR strpos(lower(concat_ws(' ', r.no, r.title, r.purpose)), lower($1)) > 0) \
+                 {vis_cond}{status_cond}"
+            );
+            let count_sql = format!("SELECT count(*) FROM lab_request r{where_sql}");
+            let total: i64 = if status.is_empty() || status == "submitted" {
+                if across {
+                    conn.query_one(&count_sql, &[&search])?.get(0)
+                } else {
+                    conn.query_one(&count_sql, &[&search, &uid, &dept_id])?.get(0)
+                }
+            } else if across {
+                let s = count_sql.replace("$5", "$2");
+                conn.query_one(&s, &[&search, &status])?.get(0)
+            } else {
+                let s = count_sql.replace("$5", "$4").replace("$4", "$3").replace("$3", "$2");
+                conn.query_one(&s, &[&search, &uid, &dept_id, &status])?.get(0)
+            };
+
+            let offset = (page - 1) * size;
+            let list_sql = format!(
+                "{HEADER_SQL} WHERE ($1 = '' OR strpos(lower(concat_ws(' ', r.no, r.title, r.purpose)), lower($1)) > 0) \
+                 AND ($2::boolean OR r.created_by = $3 OR ($4::bigint IS NOT NULL AND r.collaborative_department_id = $4)) \
+                 AND ($5 = '' OR ($5 = 'submitted' AND r.status IN ('submitted','partial','completed')) OR r.status = $5) \
+                 ORDER BY r.id DESC LIMIT $6 OFFSET $7"
+            );
+            let rows = conn.query(&list_sql, &[&search, &across, &uid, &dept_id, &status, &size, &offset])?;
+            let ids: Vec<i64> = rows.iter().map(|r| r.get::<_, i64>(0)).collect();
+            let mut counts: HashMap<i64, (i64, i64)> = HashMap::new();
+            if !ids.is_empty() {
+                for cr in conn.query(
+                    "SELECT request_id, count(*), count(*) FILTER (WHERE qty_m - COALESCE(received_m, 0) - COALESCE(closed_m, 0) > 0) \
+                     FROM lab_request_line WHERE request_id = ANY($1) GROUP BY request_id",
+                    &[&ids],
+                )? {
+                    counts.insert(cr.get(0), (cr.get(1), cr.get(2)));
+                }
+            }
+            let items: Vec<Value> = rows
+                .iter()
+                .map(|r| {
+                    let rid: i64 = r.get(0);
+                    let (cnt, pending) = *counts.get(&rid).unwrap_or(&(0, 0));
+                    let mut val = with_request_flags(
+                        map_header(r),
+                        uid,
+                        is_admin,
+                        is_lab_mgr,
+                        can_review,
+                        can_submit_perm,
+                        can_cancel_perm,
+                        can_basic,
+                        cnt,
+                    );
+                    if let Some(map) = val.as_object_mut() {
+                        map.insert("progress".into(), json!({
+                            "totalItems": cnt,
+                            "pendingItems": pending,
+                            "receivedItems": cnt - pending,
+                        }));
+                    }
+                    val
+                })
+                .collect();
+            Ok(json!({ "items": items, "total": total, "page": page, "pageSize": size }))
+        })
+        .await?;
+    Ok(ajax_ok(res))
+}
+
+pub async fn detail(
+    State(state): State<AppState>,
+    auth: AuthUser,
+    Path(id): Path<i64>,
+) -> Result<Json<Value>, AppError> {
+    auth.require_any_permi(&["materials:basic"])?;
+    let across = auth.is_admin() || auth.has_permi("materials:read");
+    let uid = auth.user_id();
+    let is_admin = auth.is_admin();
+    let is_lab_mgr = auth.has_role("LAB_MANAGER");
+    let can_review = auth.has_permi("materials:request:review");
+    let can_submit_perm = auth.has_permi("materials:request:submit");
+    let can_cancel_perm = auth.has_permi("materials:request:cancel");
+    let can_basic = auth.has_permi("materials:basic");
+    let res = state
+        .db
+        .run(move |conn| {
+            let row = conn
+                .query_opt(&format!("{HEADER_SQL} WHERE r.id = $1"), &[&id])?
+                .ok_or_else(|| AppError::not_found("申报单不存在"))?;
+            let created_by: i64 = row.get(7);
+            let collab_dept: Option<i64> = row.get(9);
+            if !across && created_by != uid && collab_dept.is_none() {
+                return Err(AppError::forbidden("没有查看该申报单的权限"));
+            }
+            let lines = load_lines(conn, id)?;
+            let mut req_val = with_request_flags(
+                map_header(&row),
+                uid,
+                is_admin,
+                is_lab_mgr,
+                can_review,
+                can_submit_perm,
+                can_cancel_perm,
+                can_basic,
+                lines.len() as i64,
+            );
+            req_val["items"] = Value::Array(lines.clone());
+            let mut out = match req_val.as_object() {
+                Some(map) => map.clone(),
+                None => serde_json::Map::new(),
+            };
+            out.insert("items".into(), json!(lines));
+            out.insert("request".into(), req_val);
+            Ok(Value::Object(out))
+        })
+        .await?;
+    Ok(ajax_ok(res))
+}
+
+pub async fn create_draft(
+    State(state): State<AppState>,
+    auth: AuthUser,
+    Json(body): Json<Value>,
+) -> Result<Json<Value>, AppError> {
+    auth.require_any_permi(&["materials:basic"])?;
+    let title = body
+        .get("title")
+        .and_then(|v| v.as_str())
+        .map(str::trim)
+        .filter(|s| !s.is_empty() && s.chars().count() <= 100)
+        .ok_or_else(|| AppError::bad("申报标题不能为空且不超过100字符"))?
+        .to_string();
+    let purpose = body
+        .get("description")
+        .or_else(|| body.get("purpose"))
+        .and_then(|v| v.as_str())
+        .unwrap_or("")
+        .trim()
+        .to_string();
+    let review_required = body.get("reviewRequired").and_then(|v| v.as_bool()).unwrap_or(true);
+    let scope = body.get("scope").and_then(|v| v.as_str()).unwrap_or("").trim().to_string();
+    let uid = auth.user_id();
+    let uname = auth.username().to_string();
+
+    let created = state
+        .db
+        .run(move |conn| {
+            let mut tx = conn.transaction()?;
+            let today = Utc::now().format("%Y-%m-%d").to_string();
+            let no = next_number(&mut tx, "request", &today)?;
+            let new_id: i64 = tx
+                .query_one(
+                    "INSERT INTO lab_request(no, title, purpose, status, version, revision, review_required, scope, created_by) \
+                     VALUES($1, $2, $3, 'draft', 1, 0, $4, $5, $6) RETURNING id",
+                    &[&no, &title, &purpose, &review_required, &scope, &uid],
+                )?
+                .get(0);
+            let _ = audit_event(&mut tx, "CREATE", "requests", &new_id.to_string(), uid, &uname, &format!("{no} {title}"));
+            tx.commit()?;
+            let row = conn.query_one(&format!("{HEADER_SQL} WHERE r.id = $1"), &[&new_id])?;
+            let hdr = map_header(&row);
+            Ok(json!({ "id": new_id, "request": hdr }))
+        })
+        .await?;
+    Ok(ajax_ok(created))
+}
+
+pub async fn add_item(
+    State(state): State<AppState>,
+    auth: AuthUser,
+    Path(request_id): Path<i64>,
+    Json(body): Json<Value>,
+) -> Result<Json<Value>, AppError> {
+    auth.require_any_permi(&["materials:basic"])?;
+    let catalog_id = body.get("catalogId").and_then(|v| v.as_i64());
+    let qty_m = body
+        .get("qtyM")
+        .and_then(|v| v.as_i64())
+        .or_else(|| {
+            body.get("quantity").and_then(|v| match v {
+                Value::Number(n) => n.as_f64().map(|f| (f * 1000.0).round() as i64),
+                Value::String(s) => s.trim().parse::<f64>().ok().map(|f| (f * 1000.0).round() as i64),
+                _ => None,
+            })
+        })
+        .filter(|v| *v > 0)
+        .ok_or_else(|| AppError::bad("申报数量必须大于 0"))?;
+    let region_id = body.get("regionId").and_then(|v| v.as_i64());
+    let warehouse = body.get("warehouse").and_then(|v| v.as_str()).unwrap_or("MAIN").to_string();
+    let purpose = body.get("purpose").and_then(|v| v.as_str()).unwrap_or("").to_string();
+    let manufacturer = body.get("manufacturer").and_then(|v| v.as_str()).unwrap_or("").to_string();
+    let uid = auth.user_id();
+
+    let res = state
+        .db
+        .run(move |conn| {
+            let mut tx = conn.transaction()?;
+            let req_row = tx
+                .query_opt("SELECT status, created_by FROM lab_request WHERE id = $1 FOR UPDATE", &[&request_id])?
+                .ok_or_else(|| AppError::not_found("申报单不存在"))?;
+            let status: String = req_row.get(0);
+            if status != "draft" {
+                return Err(AppError::bad("仅草稿状态可新增明细"));
+            }
+
+            let (cat_id, snap_val) = if let Some(cid) = catalog_id {
+                let m = tx
+                    .query_opt(
+                        "SELECT code, name, specification, unit, category_id, tracking_mode FROM lab_material WHERE id = $1",
+                        &[&cid],
+                    )?
+                    .ok_or_else(|| AppError::bad("物资档案不存在"))?;
+                let tracking: String = m.get(5);
+                (
+                    m.get::<_, Option<i64>>(4),
+                    json!({
+                        "code": m.get::<_, String>(0),
+                        "name": m.get::<_, String>(1),
+                        "spec": m.get::<_, String>(2),
+                        "unit": m.get::<_, String>(3),
+                        "trackingMode": tracking,
+                    }),
+                )
+            } else {
+                let c = body.get("code").and_then(|v| v.as_str()).unwrap_or("").to_string();
+                let n = body.get("name").and_then(|v| v.as_str()).map(str::trim).filter(|s| !s.is_empty()).ok_or_else(|| AppError::bad("物资名称不能为空"))?.to_string();
+                let sp = body.get("spec").and_then(|v| v.as_str()).unwrap_or("").to_string();
+                let un = body.get("unit").and_then(|v| v.as_str()).unwrap_or("个").to_string();
+                let cid = body.get("categoryId").and_then(|v| v.as_i64());
+                (cid, json!({ "code": c, "name": n, "spec": sp, "unit": un, "trackingMode": "quantity" }))
+            };
+
+            let line_id: i64 = tx
+                .query_one(
+                    "INSERT INTO lab_request_line(request_id, material_id, category_id, region_id, warehouse, qty_m, purpose, manufacturer, snapshot, author_id) \
+                     VALUES($1, $2, $3, $4, $5, $6, $7, $8, $9, $10) RETURNING id",
+                    &[&request_id, &catalog_id, &cat_id, &region_id, &warehouse, &qty_m, &purpose, &manufacturer, &snap_val, &uid],
+                )?
+                .get(0);
+            tx.execute("UPDATE lab_request SET version = version + 1 WHERE id = $1", &[&request_id])?;
+            tx.commit()?;
+            Ok(json!({ "id": line_id }))
+        })
+        .await?;
+    Ok(ajax_ok(res))
+}
+
+fn build_request_detail(conn: &mut postgres::Client, id: i64, auth: &AuthUser) -> Result<Value, AppError> {
+    let row = conn
+        .query_opt(&format!("{HEADER_SQL} WHERE r.id = $1"), &[&id])?
+        .ok_or_else(|| AppError::not_found("申报单不存在"))?;
+    let lines = load_lines(conn, id)?;
+    let mut req_val = with_request_flags(
+        map_header(&row),
+        auth.user_id(),
+        auth.is_admin(),
+        auth.has_role("LAB_MANAGER"),
+        auth.has_permi("materials:request:review"),
+        auth.has_permi("materials:request:submit"),
+        auth.has_permi("materials:request:cancel"),
+        auth.has_permi("materials:basic"),
+        lines.len() as i64,
+    );
+    req_val["items"] = Value::Array(lines.clone());
+    let mut out = match req_val.as_object() {
+        Some(map) => map.clone(),
+        None => serde_json::Map::new(),
+    };
+    out.insert("items".into(), json!(lines));
+    out.insert("request".into(), req_val);
+    Ok(Value::Object(out))
+}
+
+pub async fn submit(
+    State(state): State<AppState>,
+    auth: AuthUser,
+    Path(id): Path<i64>,
+) -> Result<Json<Value>, AppError> {
+    if !(!auth.is_admin() && auth.has_role("MATERIAL") && auth.has_permi("materials:request:submit"))
+        && !auth.has_permi("materials:basic")
+    {
+        return Err(AppError::forbidden("没有提交申报权限"));
+    }
+    let uid = auth.user_id();
+    let uname = auth.username().to_string();
+    let auth_c = auth.clone();
+    let res = state
+        .db
+        .run(move |conn| {
+            let mut tx = conn.transaction()?;
+            let line_cnt: i64 = tx
+                .query_one("SELECT count(*) FROM lab_request_line WHERE request_id = $1", &[&id])?
+                .get(0);
+            if line_cnt == 0 {
+                return Err(AppError::bad("申报单至少需要一条明细"));
+            }
+            let updated = tx.execute(
+                "UPDATE lab_request SET status = 'submitted', revision = GREATEST(revision, 1), \
+                 review_requested_at = NULL, review_requested_by = NULL, \
+                 submitted_by = $1, submitted_at = now(), version = version + 1 \
+                 WHERE id = $2 AND status = 'draft'",
+                &[&uid, &id],
+            )?;
+            if updated == 0 {
+                return Err(AppError::bad("仅草稿状态可以提交"));
+            }
+            let _ = audit_event(&mut tx, "SUBMIT", "requests", &id.to_string(), uid, &uname, "提交物资申报");
+            tx.commit()?;
+            build_request_detail(conn, id, &auth_c)
+        })
+        .await?;
+    Ok(ajax_ok(res))
+}
+
+pub async fn review_action(
+    State(state): State<AppState>,
+    auth: AuthUser,
+    Path((id, action)): Path<(i64, String)>,
+    Json(body): Json<Value>,
+) -> Result<Json<Value>, AppError> {
+    let uid = auth.user_id();
+    let uname = auth.username().to_string();
+    let reason = body.get("reason").and_then(|v| v.as_str()).unwrap_or("").trim().to_string();
+
+    if matches!(action.as_str(), "approve" | "return") {
+        if !auth.is_admin() && (!auth.has_role("LAB_MANAGER") || !auth.has_permi("materials:request:review")) {
+            return Err(AppError::forbidden("仅实验室主任可审核或退回申报"));
+        }
+    } else {
+        auth.require_any_permi(&["materials:basic"])?;
+    }
+
+    let auth_c = auth.clone();
+    let res = state
+        .db
+        .run(move |conn| {
+            let mut tx = conn.transaction()?;
+            match action.as_str() {
+                "request" => {
+                    tx.execute(
+                        "UPDATE lab_request SET review_requested_by = $1, review_requested_at = now(), review_returned_by = NULL, review_returned_at = NULL, review_return_reason = '', version = version + 1 WHERE id = $2",
+                        &[&uid, &id],
+                    )?;
+                }
+                "withdraw" => {
+                    tx.execute(
+                        "UPDATE lab_request SET review_requested_by = NULL, review_requested_at = NULL, version = version + 1 WHERE id = $1",
+                        &[&id],
+                    )?;
+                }
+                "approve" => {
+                    tx.execute(
+                        "UPDATE lab_request SET review_approved_by = $1, review_approved_at = now(), version = version + 1 WHERE id = $2",
+                        &[&uid, &id],
+                    )?;
+                }
+                "return" => {
+                    if reason.is_empty() {
+                        return Err(AppError::bad("请填写退回原因"));
+                    }
+                    tx.execute(
+                        "UPDATE lab_request SET status = 'draft', review_requested_by = NULL, review_requested_at = NULL, review_returned_by = $1, review_returned_at = now(), review_return_reason = $2, version = version + 1 WHERE id = $3",
+                        &[&uid, &reason, &id],
+                    )?;
+                }
+                _ => return Err(AppError::bad("审核动作无效")),
+            }
+            let _ = audit_event(&mut tx, "REVIEW", "requests", &id.to_string(), uid, &uname, &format!("申报审核动作：{action}"));
+            tx.commit()?;
+            build_request_detail(conn, id, &auth_c)
+        })
+        .await?;
+    Ok(ajax_ok(res))
+}
+
+pub async fn cancel_request(
+    State(state): State<AppState>,
+    auth: AuthUser,
+    Path(id): Path<i64>,
+    Json(body): Json<Value>,
+) -> Result<Json<Value>, AppError> {
+    auth.require_any_permi(&["materials:basic"])?;
+    let reason = body.get("reason").and_then(|v| v.as_str()).unwrap_or("").trim().to_string();
+    let uid = auth.user_id();
+    let uname = auth.username().to_string();
+    let res = state
+        .db
+        .run(move |conn| {
+            let mut tx = conn.transaction()?;
+            tx.execute(
+                "UPDATE lab_request SET status = 'cancelled', cancelled_by = $1, cancelled_at = now(), cancel_reason = $2, version = version + 1 WHERE id = $3",
+                &[&uid, &reason, &id],
+            )?;
+            let _ = audit_event(&mut tx, "CANCEL", "requests", &id.to_string(), uid, &uname, &reason);
+            tx.commit()?;
+            let row = conn.query_one(&format!("{HEADER_SQL} WHERE r.id = $1"), &[&id])?;
+            Ok(json!({ "request": map_header(&row) }))
+        })
+        .await?;
+    Ok(ajax_ok(res))
+}
+
+pub async fn delete_request(
+    State(state): State<AppState>,
+    auth: AuthUser,
+    Path(id): Path<i64>,
+) -> Result<Json<Value>, AppError> {
+    auth.require_any_permi(&["materials:basic"])?;
+    let uid = auth.user_id();
+    let is_admin = auth.is_admin();
+    let uname = auth.username().to_string();
+    state
+        .db
+        .run(move |conn| {
+            let mut tx = conn.transaction()?;
+            let row = tx
+                .query_opt(
+                    "SELECT status, created_by, review_requested_at IS NOT NULL FROM lab_request WHERE id = $1 FOR UPDATE",
+                    &[&id],
+                )?
+                .ok_or_else(|| AppError::not_found("申报单不存在"))?;
+            let status: String = row.get(0);
+            let created_by: i64 = row.get(1);
+            let review_requested: bool = row.get(2);
+            if status != "draft" || review_requested {
+                return Err(AppError::bad("仅未送审的草稿申报单可删除"));
+            }
+            if !is_admin && created_by != uid {
+                return Err(AppError::forbidden("仅创建人或管理员可删除草稿"));
+            }
+            tx.execute("DELETE FROM lab_material_attachment WHERE request_id = $1", &[&id])?;
+            tx.execute("DELETE FROM lab_request_line WHERE request_id = $1", &[&id])?;
+            tx.execute("DELETE FROM lab_request WHERE id = $1", &[&id])?;
+            let _ = audit_event(&mut tx, "DELETE_DRAFT", "requests", &id.to_string(), uid, &uname, "删除申报草稿");
+            tx.commit()?;
+            Ok(())
+        })
+        .await?;
+    Ok(ajax_ok(json!({ "ok": true })))
+}
+
+pub async fn update_item(
+    State(state): State<AppState>,
+    auth: AuthUser,
+    Path((request_id, item_id)): Path<(i64, i64)>,
+    Json(body): Json<Value>,
+) -> Result<Json<Value>, AppError> {
+    auth.require_any_permi(&["materials:basic"])?;
+    let qty_m = body
+        .get("qtyM")
+        .and_then(|v| v.as_i64())
+        .or_else(|| {
+            body.get("quantity").and_then(|v| match v {
+                Value::Number(n) => n.as_f64().map(|f| (f * 1000.0).round() as i64),
+                Value::String(s) => s.trim().parse::<f64>().ok().map(|f| (f * 1000.0).round() as i64),
+                _ => None,
+            })
+        })
+        .filter(|v| *v > 0)
+        .ok_or_else(|| AppError::bad("申报数量必须大于 0"))?;
+    let region_id = body.get("regionId").and_then(|v| v.as_i64());
+    let warehouse = body.get("warehouse").and_then(|v| v.as_str()).unwrap_or("MAIN").to_string();
+    let purpose = body.get("purpose").and_then(|v| v.as_str()).unwrap_or("").to_string();
+    let manufacturer = body.get("manufacturer").and_then(|v| v.as_str()).unwrap_or("").to_string();
+
+    state
+        .db
+        .run(move |conn| {
+            let mut tx = conn.transaction()?;
+            let updated = tx.execute(
+                "UPDATE lab_request_line SET region_id = COALESCE($1, region_id), warehouse = $2, qty_m = $3, purpose = $4, manufacturer = $5 \
+                 WHERE id = $6 AND request_id = $7",
+                &[&region_id, &warehouse, &qty_m, &purpose, &manufacturer, &item_id, &request_id],
+            )?;
+            if updated == 0 {
+                return Err(AppError::not_found("申报明细不存在"));
+            }
+            tx.execute("UPDATE lab_request SET version = version + 1 WHERE id = $1", &[&request_id])?;
+            tx.commit()?;
+            Ok(())
+        })
+        .await?;
+    Ok(ajax_ok(json!({ "ok": true, "id": item_id })))
+}
+
+pub async fn delete_item(
+    State(state): State<AppState>,
+    auth: AuthUser,
+    Path((request_id, item_id)): Path<(i64, i64)>,
+) -> Result<Json<Value>, AppError> {
+    auth.require_any_permi(&["materials:basic"])?;
+    state
+        .db
+        .run(move |conn| {
+            let mut tx = conn.transaction()?;
+            let status: String = tx
+                .query_opt("SELECT status FROM lab_request WHERE id = $1 FOR UPDATE", &[&request_id])?
+                .ok_or_else(|| AppError::not_found("申报单不存在"))?
+                .get(0);
+            if status != "draft" {
+                return Err(AppError::bad("仅草稿状态可删除明细"));
+            }
+            let deleted = tx.execute(
+                "DELETE FROM lab_request_line WHERE id = $1 AND request_id = $2",
+                &[&item_id, &request_id],
+            )?;
+            if deleted == 0 {
+                return Err(AppError::not_found("申报明细不存在"));
+            }
+            tx.execute("UPDATE lab_request SET version = version + 1 WHERE id = $1", &[&request_id])?;
+            tx.commit()?;
+            Ok(())
+        })
+        .await?;
+    Ok(ajax_ok(json!({ "ok": true })))
+}
+
+fn insert_request_item_tx(
+    tx: &mut postgres::Transaction<'_>,
+    request_id: i64,
+    item: &Value,
+    uid: i64,
+) -> Result<i64, AppError> {
+    let catalog_id = item.get("catalogId").and_then(|v| v.as_i64());
+    let qty_m = item
+        .get("qtyM")
+        .and_then(|v| v.as_i64())
+        .or_else(|| {
+            item.get("quantity").and_then(|v| match v {
+                Value::Number(n) => n.as_f64().map(|f| (f * 1000.0).round() as i64),
+                Value::String(s) => s.trim().parse::<f64>().ok().map(|f| (f * 1000.0).round() as i64),
+                _ => None,
+            })
+        })
+        .filter(|v| *v > 0)
+        .ok_or_else(|| AppError::bad("申报数量必须大于 0"))?;
+    let region_id = item.get("regionId").and_then(|v| v.as_i64());
+    let warehouse = item.get("warehouse").and_then(|v| v.as_str()).unwrap_or("MAIN").to_string();
+    let purpose = item.get("purpose").and_then(|v| v.as_str()).unwrap_or("").to_string();
+    let manufacturer = item.get("manufacturer").and_then(|v| v.as_str()).unwrap_or("").to_string();
+
+    let (cat_id, snap_val) = if let Some(cid) = catalog_id {
+        let m = tx
+            .query_opt(
+                "SELECT code, name, specification, unit, category_id, tracking_mode FROM lab_material WHERE id = $1",
+                &[&cid],
+            )?
+            .ok_or_else(|| AppError::bad("物资档案不存在"))?;
+        let tracking: String = m.get(5);
+        (
+            m.get::<_, Option<i64>>(4),
+            json!({
+                "code": m.get::<_, String>(0),
+                "name": m.get::<_, String>(1),
+                "spec": m.get::<_, String>(2),
+                "unit": m.get::<_, String>(3),
+                "trackingMode": tracking,
+            }),
+        )
+    } else {
+        let c = item.get("code").and_then(|v| v.as_str()).unwrap_or("").to_string();
+        let n = item
+            .get("name")
+            .and_then(|v| v.as_str())
+            .map(str::trim)
+            .filter(|s| !s.is_empty())
+            .ok_or_else(|| AppError::bad("物资名称不能为空"))?
+            .to_string();
+        let sp = item.get("spec").and_then(|v| v.as_str()).unwrap_or("").to_string();
+        let un = item.get("unit").and_then(|v| v.as_str()).unwrap_or("个").to_string();
+        let cid = item.get("categoryId").and_then(|v| v.as_i64());
+        (cid, json!({ "code": c, "name": n, "spec": sp, "unit": un, "trackingMode": "quantity" }))
+    };
+
+    let line_id: i64 = tx
+        .query_one(
+            "INSERT INTO lab_request_line(request_id, material_id, category_id, region_id, warehouse, qty_m, purpose, manufacturer, snapshot, author_id) \
+             VALUES($1, $2, $3, $4, $5, $6, $7, $8, $9, $10) RETURNING id",
+            &[&request_id, &catalog_id, &cat_id, &region_id, &warehouse, &qty_m, &purpose, &manufacturer, &snap_val, &uid],
+        )?
+        .get(0);
+    Ok(line_id)
+}
+
+/// POST /api/lab/materials/requests/batch-draft
+pub async fn batch_draft(
+    State(state): State<AppState>,
+    auth: AuthUser,
+    Json(body): Json<Value>,
+) -> Result<Json<Value>, AppError> {
+    auth.require_any_permi(&["materials:basic"])?;
+    let title = body
+        .get("title")
+        .and_then(|v| v.as_str())
+        .map(str::trim)
+        .filter(|s| !s.is_empty() && s.chars().count() <= 100)
+        .ok_or_else(|| AppError::bad("申报标题不能为空且不超过100字符"))?
+        .to_string();
+    let purpose = body
+        .get("description")
+        .or_else(|| body.get("purpose"))
+        .and_then(|v| v.as_str())
+        .unwrap_or("")
+        .trim()
+        .to_string();
+    let scope = body.get("scope").and_then(|v| v.as_str()).unwrap_or("").trim().to_string();
+    let review_required = body.get("reviewRequired").and_then(|v| v.as_bool()).unwrap_or(true);
+    let request_review = body.get("requestReview").and_then(|v| v.as_bool()).unwrap_or(false);
+    let items = body.get("items").and_then(|v| v.as_array()).cloned().unwrap_or_default();
+    if items.is_empty() {
+        return Err(AppError::bad("请至少添加一项申报物资"));
+    }
+    let uid = auth.user_id();
+    let uname = auth.username().to_string();
+    let auth_clone = auth.clone();
+
+    let res = state
+        .db
+        .run(move |conn| {
+            let mut tx = conn.transaction()?;
+            let today = Utc::now().format("%Y-%m-%d").to_string();
+            let no = next_number(&mut tx, "request", &today)?;
+            let new_id: i64 = tx
+                .query_one(
+                    "INSERT INTO lab_request(no, title, purpose, status, version, revision, review_required, scope, created_by) \
+                     VALUES($1, $2, $3, 'draft', 1, 0, $4, $5, $6) RETURNING id",
+                    &[&no, &title, &purpose, &review_required, &scope, &uid],
+                )?
+                .get(0);
+            for it in &items {
+                insert_request_item_tx(&mut tx, new_id, it, uid)?;
+            }
+            if request_review {
+                tx.execute(
+                    "UPDATE lab_request SET review_requested_by = $1, review_requested_at = now(), review_returned_by = NULL, review_returned_at = NULL, version = version + 1 WHERE id = $2",
+                    &[&uid, &new_id],
+                )?;
+            }
+            let _ = audit_event(&mut tx, "CREATE", "requests", &new_id.to_string(), uid, &uname, &format!("{no} {title}"));
+            tx.commit()?;
+            build_request_detail(conn, new_id, &auth_clone)
+        })
+        .await?;
+    Ok(ajax_ok(res))
+}
+
+/// POST /api/lab/materials/requests/:id/reopen
+pub async fn reopen_request(
+    State(state): State<AppState>,
+    auth: AuthUser,
+    Path(request_id): Path<i64>,
+    Json(body): Json<Value>,
+) -> Result<Json<Value>, AppError> {
+    auth.require_any_permi(&["materials:request:submit", "materials:basic"])?;
+    let deadline_raw = body.get("collaborativeDeadline").and_then(|v| v.as_str()).map(str::trim).map(str::to_string);
+    let auth_clone = auth.clone();
+
+    let res = state
+        .db
+        .run(move |conn| {
+            let mut tx = conn.transaction()?;
+            let status: String = tx
+                .query_opt("SELECT status FROM lab_request WHERE id = $1 FOR UPDATE", &[&request_id])?
+                .ok_or_else(|| AppError::not_found("申报单不存在"))?
+                .get(0);
+            if status != "draft" {
+                return Err(AppError::bad("仅草稿状态可重开协作填报"));
+            }
+            if let Some(dl) = deadline_raw.filter(|s| !s.is_empty()) {
+                tx.execute(
+                    "UPDATE lab_request SET collaborative_deadline = $1::timestamptz, version = version + 1 WHERE id = $2",
+                    &[&dl, &request_id],
+                )?;
+            } else {
+                tx.execute(
+                    "UPDATE lab_request SET collaborative_deadline = now() + interval '7 days', version = version + 1 WHERE id = $1",
+                    &[&request_id],
+                )?;
+            }
+            tx.commit()?;
+            build_request_detail(conn, request_id, &auth_clone)
+        })
+        .await?;
+    Ok(ajax_ok(res))
+}
+
+/// POST /api/lab/materials/requests/:id/items/:item/catalog
+pub async fn link_item_catalog(
+    State(state): State<AppState>,
+    auth: AuthUser,
+    Path((request_id, item_id)): Path<(i64, i64)>,
+    Json(body): Json<Value>,
+) -> Result<Json<Value>, AppError> {
+    auth.require_any_permi(&["materials:write", "materials:catalog:write"])?;
+    let name = body.get("name").and_then(|v| v.as_str()).unwrap_or("").trim().to_string();
+    let spec = body.get("spec").and_then(|v| v.as_str()).unwrap_or("").trim().to_string();
+    let unit = body.get("unit").and_then(|v| v.as_str()).unwrap_or("个").trim().to_string();
+    let category_id = body.get("categoryId").and_then(|v| v.as_i64());
+    let tracking_mode = body.get("trackingMode").and_then(|v| v.as_str()).unwrap_or("quantity").to_string();
+    let uid = auth.user_id();
+    let auth_clone = auth.clone();
+
+    let res = state
+        .db
+        .run(move |conn| {
+            let mut tx = conn.transaction()?;
+            let line = tx
+                .query_opt(
+                    "SELECT material_id, snapshot FROM lab_request_line WHERE id = $1 AND request_id = $2 FOR UPDATE",
+                    &[&item_id, &request_id],
+                )?
+                .ok_or_else(|| AppError::not_found("申报明细不存在"))?;
+            let existing_cat: Option<i64> = line.get(0);
+            let old_snap: Value = line.get(1);
+            let final_name = if name.is_empty() { old_snap["name"].as_str().unwrap_or("未命名物资").to_string() } else { name };
+            let final_spec = if spec.is_empty() { old_snap["spec"].as_str().unwrap_or("").to_string() } else { spec };
+            let final_unit = if unit.is_empty() { old_snap["unit"].as_str().unwrap_or("个").to_string() } else { unit };
+
+            let catalog_id = if let Some(cid) = existing_cat {
+                cid
+            } else {
+                let code = body
+                    .get("code")
+                    .and_then(|v| v.as_str())
+                    .map(str::trim)
+                    .filter(|s| !s.is_empty())
+                    .map(str::to_string)
+                    .unwrap_or_else(|| format!("WZ-{:06}", item_id));
+                tx.query_one(
+                    "INSERT INTO lab_material(code, name, specification, unit, category_id, tracking_mode, created_by) \
+                     VALUES($1, $2, $3, $4, $5, $6, $7) RETURNING id",
+                    &[&code, &final_name, &final_spec, &final_unit, &category_id, &tracking_mode, &uid],
+                )?
+                .get(0)
+            };
+            let code: String = tx.query_one("SELECT code FROM lab_material WHERE id = $1", &[&catalog_id])?.get(0);
+            let new_snap = json!({
+                "code": code,
+                "name": final_name,
+                "spec": final_spec,
+                "unit": final_unit,
+                "trackingMode": tracking_mode,
+            });
+            tx.execute(
+                "UPDATE lab_request_line SET material_id = $1, category_id = COALESCE($2, category_id), snapshot = $3 WHERE id = $4",
+                &[&catalog_id, &category_id, &new_snap, &item_id],
+            )?;
+            tx.commit()?;
+            build_request_detail(conn, request_id, &auth_clone)
+        })
+        .await?;
+    Ok(ajax_ok(res))
+}

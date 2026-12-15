@@ -1,0 +1,4 @@
+* text=auto eol=lf
+sql/*.sql -text
+*.xls binary
+*.XLS binary

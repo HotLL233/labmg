@@ -1,0 +1,1 @@
+Pinned legacy ZXing-WASM 3.1.5; source: handoff package-lock.json; SHA512-SRI: sha512-jmxXvTCR/qZxMz2XwR6V+nL2BlDTD1aux7ZWSH9BV77TG9u4k0VyHba/NCCHBHJ60Wg6VV0QL/SMlJczKhJI4w==. This is the same local browser runtime used by the legacy server, served as static files. License texts in licenses/.

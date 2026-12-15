@@ -1,0 +1,32 @@
+{
+  "backend": {
+    "repository": "https://github.com/yangzongzhuan/RuoYi-Vue",
+    "commit": "4e14bfa603015ed5a372f7ae29531e745e5b5f57",
+    "version": "3.9.2",
+    "included_modules": [
+      "ruoyi-admin",
+      "ruoyi-common",
+      "ruoyi-framework",
+      "ruoyi-system"
+    ]
+  },
+  "frontend": {
+    "repository": "https://github.com/Daymychen/art-design-pro",
+    "commit": "f3aaf58eec1a0e988f162352c33862327a484f95",
+    "latestRelease": "v3.0.2",
+    "releasePublishedAt": "2026-03-15T09:57:05Z",
+    "verifiedAt": "2026-11-02",
+    "previousCommit": "6b6d781a63eb51782841ac9c29c2bb42a23911f2",
+    "license": "MIT"
+  },
+  "local_adaptations": {
+    "removed_features": [
+      "Quartz runtime and frontend job pages",
+      "code generator and form designer",
+      "Swagger demo page"
+    ],
+    "frontend_dependencies": "Use the npm lockfile at web/package-lock.json and the Art baseline at web/upstream.json.",
+    "database": "PostgreSQL-only system mappings and fresh-database bootstrap; no production data migration performed.",
+    "application_base": "LabOS 0.3.28 materials and common platform services; LabOS WZ 0.1.0."
+  }
+}

@@ -1,0 +1,4 @@
+BEGIN;
+ALTER TABLE lab_request
+    ADD COLUMN IF NOT EXISTS scope varchar(40) NOT NULL DEFAULT '';
+COMMIT;
