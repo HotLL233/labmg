@@ -535,6 +535,51 @@ pub async fn create_family(
     Ok(Json(res))
 }
 
+/// PUT /api/lab/materials/families/:id
+pub async fn rename_family(
+    State(state): State<AppState>,
+    auth: AuthUser,
+    Path(id_raw): Path<String>,
+    Json(body): Json<Value>,
+) -> Result<Json<Value>, AppError> {
+    if !(auth.has_permi("materials:read") && auth.has_permi("materials:catalog") && (auth.is_admin() || auth.has_role("MATERIAL"))) {
+        return Err(AppError::forbidden("没有修改物资品种的权限"));
+    }
+    let id = require_positive_id(&id_raw, "familyId")?;
+    let name = body
+        .get("name")
+        .and_then(|v| v.as_str())
+        .map(str::trim)
+        .filter(|s| !s.is_empty() && s.chars().count() <= 100)
+        .ok_or_else(|| AppError::bad("品种名称长度须在1到100之间"))?
+        .to_string();
+    let version = body.get("version").and_then(|v| v.as_i64()).ok_or_else(|| AppError::bad("缺少品种版本号"))? as i32;
+    let res = state
+        .db
+        .run(move |conn| {
+            let mut tx = conn.transaction()?;
+            let cur: i32 = tx
+                .query_opt("SELECT version FROM lab_material_family WHERE id = $1 FOR UPDATE", &[&id])?
+                .ok_or_else(|| AppError::not_found("品种不存在"))?
+                .get(0);
+            if cur != version {
+                return Err(AppError::conflict("品种已被修改，请重新读取"));
+            }
+            let updated = tx.query_one(
+                "UPDATE lab_material_family SET name = $1, version = version + 1 WHERE id = $2 RETURNING id, name, version",
+                &[&name, &id],
+            )?;
+            tx.commit()?;
+            Ok(json!({
+                "id": updated.get::<_, i64>(0),
+                "name": updated.get::<_, String>(1),
+                "version": updated.get::<_, i32>(2),
+            }))
+        })
+        .await?;
+    Ok(Json(res))
+}
+
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct FamilyMembershipBody {
@@ -803,6 +848,107 @@ pub async fn get_unit_label_rule(
                 Ok(json!({ "kind": "unit", "label": "单件编号", "template": "LAB-{YYYY}{MM}{DD}-{SEQ}", "padding": 6, "version": 1 }))
             }
         })
+        .await?;
+    Ok(Json(res))
+}
+
+fn save_number_rule_tx(
+    conn: &mut postgres::Client,
+    kind: &str,
+    body: &Value,
+    uid: i64,
+) -> Result<Value, AppError> {
+    if !matches!(kind, "catalog" | "request" | "opening" | "supplement" | "unit") {
+        return Err(AppError::not_found("编号规则不存在"));
+    }
+    let template = body
+        .get("template")
+        .and_then(|v| v.as_str())
+        .unwrap_or("")
+        .to_string();
+    let reason = body
+        .get("reason")
+        .and_then(|v| v.as_str())
+        .unwrap_or("")
+        .trim()
+        .to_string();
+    let padding = body.get("padding").and_then(|v| v.as_i64()).unwrap_or(0) as i32;
+    let version = body.get("version").and_then(|v| v.as_i64()).unwrap_or(-1) as i32;
+    let max_len = if kind == "unit" { 100 } else { 40 };
+    if padding < 1
+        || padding > 12
+        || version < 1
+        || reason.is_empty()
+        || reason.chars().count() > 1000
+        || template.is_empty()
+        || template.len() > max_len
+        || template.matches("{SEQ}").count() != 1
+    {
+        return Err(AppError::bad("模板须含一个{SEQ}、补零1至12位，并提供版本与原因"));
+    }
+
+    let mut tx = conn.transaction()?;
+    let updated = tx.execute(
+        "UPDATE lab_number_rule SET template = $1, padding = $2, version = version + 1, updated_by = $3, updated_at = now(), reason = $4 \
+         WHERE kind = $5 AND version = $6",
+        &[&template, &padding, &uid, &reason, &kind, &version],
+    )?;
+    if updated == 0 {
+        return Err(AppError::conflict("编号规则版本已变化"));
+    }
+    let r = tx.query_one(
+        "SELECT kind, label, template, padding, version, updated_by, to_char(updated_at, 'YYYY-MM-DD HH24:MI'), last_seq + 1 \
+         FROM lab_number_rule WHERE kind = $1",
+        &[&kind],
+    )?;
+    tx.commit()?;
+    Ok(json!({
+        "kind": r.get::<_, String>(0),
+        "label": r.get::<_, String>(1),
+        "nextSequence": r.get::<_, i64>(7),
+        "dateBasis": "UTC",
+        "rule": {
+            "label": r.get::<_, String>(1),
+            "template": r.get::<_, String>(2),
+            "padding": r.get::<_, i32>(3),
+            "version": r.get::<_, i32>(4),
+            "actorId": r.get::<_, Option<i64>>(5),
+            "updatedAt": r.get::<_, Option<String>>(6),
+        }
+    }))
+}
+
+/// PUT /api/lab/materials/numbering-rules/:kind
+pub async fn update_numbering_rule(
+    State(state): State<AppState>,
+    auth: AuthUser,
+    Path(kind): Path<String>,
+    Json(body): Json<Value>,
+) -> Result<Json<Value>, AppError> {
+    if !(auth.has_permi("materials:read") && auth.has_permi("materials:catalog") && (auth.is_admin() || auth.has_role("MATERIAL"))) {
+        return Err(AppError::forbidden("没有修改编号规则的权限"));
+    }
+    let uid = auth.user_id();
+    let res = state
+        .db
+        .run(move |conn| save_number_rule_tx(conn, &kind, &body, uid))
+        .await?;
+    Ok(Json(res))
+}
+
+/// PUT /api/lab/materials/unit-label-rule
+pub async fn update_unit_label_rule(
+    State(state): State<AppState>,
+    auth: AuthUser,
+    Json(body): Json<Value>,
+) -> Result<Json<Value>, AppError> {
+    if !(auth.has_permi("materials:read") && auth.has_permi("materials:catalog") && (auth.is_admin() || auth.has_role("MATERIAL"))) {
+        return Err(AppError::forbidden("没有修改编号规则的权限"));
+    }
+    let uid = auth.user_id();
+    let res = state
+        .db
+        .run(move |conn| save_number_rule_tx(conn, "unit", &body, uid))
         .await?;
     Ok(Json(res))
 }
@@ -1460,17 +1606,128 @@ pub struct PaperQuery {
     pub source: Option<String>,
 }
 
-fn build_paper_payload(
+struct PaperLineRow {
+    id: i64,
+    purchase_code: String,
+    name: String,
+    spec: String,
+    unit: String,
+    qty_m: i64,
+    region_name: String,
+    category_name: String,
+    manufacturer: String,
+    purpose: String,
+    author_name: String,
+}
+
+struct PaperContext {
+    kind: String,
+    source: String,
+    options: Vec<Value>,
+    no: String,
+    title_text: String,
+    creator: String,
+    sub_date: String,
+    reviewer: String,
+    approved_date: String,
+    revision: i32,
+    lines: Vec<PaperLineRow>,
+    acceptance_rows: Vec<Vec<Value>>,
+}
+
+const U8_CATEGORY_TABLE: &[(&str, &str)] = &[
+    ("11", "原辅料"),
+    ("13", "包装材料"),
+    ("16", "办公劳保"),
+    ("17", "试验仪器试剂"),
+    ("A1", "资产类（档案暂未生成）"),
+    ("H1", "电器仪表"),
+    ("H2", "设备配件"),
+    ("H3", "小五金耗材"),
+    ("H4", "阀门管件"),
+];
+
+fn fmt_qty(m: i64) -> String {
+    if m % 1000 == 0 {
+        (m / 1000).to_string()
+    } else {
+        format!("{:.3}", m as f64 / 1000.0)
+            .trim_end_matches('0')
+            .trim_end_matches('.')
+            .to_string()
+    }
+}
+
+fn fmt_qty_unit(m: i64, unit: &str) -> String {
+    let q = fmt_qty(m);
+    if unit.trim().is_empty() {
+        q
+    } else {
+        format!("{q}{unit}")
+    }
+}
+
+fn u8_category_prefix(purchase_code: &str) -> String {
+    purchase_code.trim().chars().take(2).collect()
+}
+
+fn u8_category_name(prefix: &str) -> &'static str {
+    U8_CATEGORY_TABLE
+        .iter()
+        .find(|(k, _)| *k == prefix)
+        .map(|(_, v)| *v)
+        .unwrap_or("")
+}
+
+fn u8_combo_description(line: &PaperLineRow) -> String {
+    let mut parts: Vec<&str> = Vec::new();
+    if !line.purchase_code.is_empty() {
+        parts.push(&line.purchase_code);
+    }
+    if !line.name.is_empty() {
+        parts.push(&line.name);
+    }
+    if !line.spec.is_empty() {
+        parts.push(&line.spec);
+    }
+    if !line.category_name.is_empty() {
+        parts.push(&line.category_name);
+    }
+    if !line.unit.is_empty() {
+        parts.push(&line.unit);
+    }
+    parts.join("丨")
+}
+
+fn purchase_note_text(manufacturer: &str, purpose: &str) -> String {
+    let m = manufacturer.trim();
+    let p = purpose.trim();
+    match (m.is_empty(), p.is_empty()) {
+        (true, true) => String::new(),
+        (false, true) => format!("厂家要求：{m}"),
+        (true, false) => p.to_string(),
+        (false, false) => format!("厂家要求：{m}\n{p}"),
+    }
+}
+
+fn load_paper_context(
     conn: &mut postgres::Client,
     request_id: i64,
     kind: &str,
-    source: &str,
+    source_raw: &str,
     revision: i32,
-) -> Result<Value, AppError> {
+) -> Result<PaperContext, AppError> {
+    let kind_norm = match kind {
+        "acceptance" | "purchase" | "request" => kind.to_string(),
+        _ => return Err(AppError::bad("单据类型无效")),
+    };
+
     let req = conn
         .query_opt(
-            "SELECT r.no, r.title, COALESCE(u.nick_name, u.user_name, ''), to_char(r.submitted_at, 'YYYY-MM-DD'), \
-                    COALESCE(au.nick_name, au.user_name, ''), r.revision \
+            "SELECT r.no, r.title, COALESCE(NULLIF(u.nick_name, ''), u.user_name, ''), \
+                    to_char(r.submitted_at, 'YYYY-MM-DD'), \
+                    COALESCE(NULLIF(au.nick_name, ''), au.user_name, ''), \
+                    to_char(r.review_approved_at, 'YYYY-MM-DD'), r.revision \
              FROM lab_request r \
              LEFT JOIN sys_user u ON u.user_id = r.created_by \
              LEFT JOIN sys_user au ON au.user_id = r.review_approved_by \
@@ -1483,155 +1740,625 @@ fn build_paper_payload(
     let creator: String = req.get(2);
     let sub_date: String = req.get::<_, Option<String>>(3).unwrap_or_default();
     let reviewer: String = req.get(4);
-    let rev: i32 = req.get(5);
+    let approved_date: String = req.get::<_, Option<String>>(5).unwrap_or_default();
+    let rev: i32 = req.get(6);
+    let effective_rev = if revision > 0 { revision } else { rev.max(1) };
 
-    let lines = conn.query(
-        "SELECT l.id, COALESCE(l.snapshot->>'code', COALESCE(m.code, '')), \
-                COALESCE(l.snapshot->>'name', COALESCE(m.name, '')), \
-                COALESCE(l.snapshot->>'spec', COALESCE(m.specification, '')), \
-                COALESCE(l.snapshot->>'unit', COALESCE(m.unit, '')), \
-                l.qty_m, COALESCE(l.received_m, 0), COALESCE(g.name, ''), COALESCE(l.manufacturer, ''), COALESCE(l.purpose, '') \
+    let line_rows = conn.query(
+        "SELECT l.id, \
+                COALESCE(l.snapshot->>'purchaseCode', ''), \
+                COALESCE(NULLIF(l.snapshot->>'name', ''), COALESCE(m.name, '')), \
+                COALESCE(NULLIF(l.snapshot->>'spec', ''), NULLIF(l.snapshot->>'specification', ''), COALESCE(m.specification, '')), \
+                COALESCE(NULLIF(l.snapshot->>'unit', ''), COALESCE(m.unit, '')), \
+                l.qty_m, COALESCE(g.name, ''), \
+                COALESCE(pc.category_name, COALESCE(c.name, '')), \
+                COALESCE(l.manufacturer, ''), COALESCE(l.purpose, ''), \
+                COALESCE(NULLIF(lu.nick_name, ''), lu.user_name, '') \
          FROM lab_request_line l \
+         JOIN lab_request r ON r.id = l.request_id \
          LEFT JOIN lab_material m ON m.id = l.material_id \
          LEFT JOIN lab_material_region g ON g.id = l.region_id \
+         LEFT JOIN lab_material_category c ON c.id = l.category_id \
+         LEFT JOIN lab_purchase_catalog pc ON pc.code = NULLIF(l.snapshot->>'purchaseCode', '') \
+         LEFT JOIN sys_user lu ON lu.user_id = COALESCE(l.author_id, r.created_by) \
          WHERE l.request_id = $1 ORDER BY l.id",
         &[&request_id],
     )?;
 
-    let fmt_qty = |m: i64| -> String {
-        if m % 1000 == 0 {
-            (m / 1000).to_string()
-        } else {
-            format!("{:.3}", m as f64 / 1000.0).trim_end_matches('0').trim_end_matches('.').to_string()
-        }
-    };
+    let lines: Vec<PaperLineRow> = line_rows
+        .into_iter()
+        .map(|r| PaperLineRow {
+            id: r.get(0),
+            purchase_code: r.get(1),
+            name: r.get(2),
+            spec: r.get(3),
+            unit: r.get(4),
+            qty_m: r.get(5),
+            region_name: r.get(6),
+            category_name: r.get(7),
+            manufacturer: r.get(8),
+            purpose: r.get(9),
+            author_name: r.get(10),
+        })
+        .collect();
 
-    let (paper_title, columns, widths, rows, signatures, landscape) = match kind {
-        "acceptance" => {
-            let mut r_rows = Vec::new();
-            for (idx, r) in lines.iter().enumerate() {
-                let lid: i64 = r.get(0);
-                let rcpt = conn.query_opt(
-                    "SELECT s.warehouse, COALESCE(s.location, ''), COALESCE(s.batch, ''), to_char(s.expiry_date, 'YYYY-MM-DD') \
-                     FROM lab_receipt rec JOIN lab_stock s ON s.id = rec.stock_id \
-                     WHERE rec.line_id = $1 AND rec.type = 'acceptance' ORDER BY rec.id DESC LIMIT 1",
-                    &[&lid],
-                )?;
-                let (wh, loc, batch, exp) = match rcpt {
-                    Some(rr) if source != "blank" => (
-                        rr.get::<_, String>(0),
-                        rr.get::<_, String>(1),
-                        rr.get::<_, String>(2),
-                        rr.get::<_, Option<String>>(3).unwrap_or_default(),
-                    ),
-                    _ => (String::new(), String::new(), String::new(), String::new()),
-                };
-                let rec_str = if source == "blank" { String::new() } else { fmt_qty(r.get::<_, i64>(6)) };
-                r_rows.push(json!([
+    let mut options: Vec<Value> = Vec::new();
+    let mut source = source_raw.to_string();
+    let mut acceptance_rows: Vec<Vec<Value>> = Vec::new();
+
+    if kind_norm == "acceptance" {
+        let src_rows = conn.query(
+            "SELECT key, label FROM ( \
+                SELECT concat('arrival-', a.id) AS key, \
+                       concat('到货 #', a.id, ' · ', COALESCE(min(e.event_date)::text, to_char(a.created_at, 'YYYY-MM-DD'))) AS label, \
+                       a.created_at AS filed_at \
+                FROM lab_arrival a JOIN lab_receipt e ON e.arrival_id = a.id \
+                WHERE a.request_id = $1 AND a.status = 'approved' \
+                GROUP BY a.id \
+                UNION ALL \
+                SELECT concat('receipt-', e.id) AS key, \
+                       concat('历史验收 #', e.id, ' · ', COALESCE(e.event_date::text, to_char(e.created_at, 'YYYY-MM-DD'))) AS label, \
+                       e.created_at AS filed_at \
+                FROM lab_receipt e JOIN lab_request_line l ON l.id = e.line_id \
+                WHERE l.request_id = $1 AND e.arrival_id IS NULL AND e.type IN ('acceptance', 'rejection') \
+             ) t ORDER BY filed_at DESC, key DESC",
+            &[&request_id],
+        )?;
+        for sr in &src_rows {
+            options.push(json!({
+                "key": sr.get::<_, String>(0),
+                "label": sr.get::<_, String>(1),
+            }));
+        }
+        if source == "latest" {
+            source = src_rows
+                .first()
+                .map(|r| r.get::<_, String>(0))
+                .unwrap_or_else(|| "blank".to_string());
+        }
+
+        if source == "blank" {
+            for (idx, l) in lines.iter().enumerate() {
+                acceptance_rows.push(json!([
                     idx + 1,
-                    r.get::<_, String>(2),
-                    r.get::<_, String>(3),
-                    r.get::<_, String>(4),
-                    fmt_qty(r.get::<_, i64>(5)),
-                    rec_str,
-                    wh,
-                    loc,
-                    batch,
-                    exp
-                ]));
+                    l.name,
+                    l.spec,
+                    l.manufacturer,
+                    fmt_qty_unit(l.qty_m, &l.unit),
+                    l.region_name,
+                    "",
+                    "",
+                    "",
+                    ""
+                ])
+                .as_array()
+                .cloned()
+                .unwrap_or_default());
             }
-            (
-                "物资到货验收单",
-                json!(["序号", "物资名称", "规格型号", "单位", "申报量", "实到量", "仓库", "存放位置", "批号", "有效期"]),
-                json!([5, 16, 14, 6, 8, 8, 9, 14, 10, 10]),
-                r_rows,
-                json!([
-                    format!("申报人：{creator}"),
-                    "验收填写人：____________",
-                    "验收复核人：____________",
-                    "验收日期：____________"
-                ]),
-                true,
-            )
+        } else {
+            let filter_arrival: Option<i64> = source.strip_prefix("arrival-").and_then(|s| s.parse().ok());
+            let filter_receipt: Option<i64> = source.strip_prefix("receipt-").and_then(|s| s.parse().ok());
+
+            let ev_rows = conn.query(
+                "SELECT e.line_id, e.type, e.qty_m, e.rejected_m, \
+                        COALESCE(NULLIF(s.location, ''), ''), COALESCE(s.warehouse, ''), \
+                        COALESCE(NULLIF(a.operator_name, ''), NULLIF(u.nick_name, ''), u.user_name, ''), \
+                        COALESCE(e.event_date::text, to_char(e.created_at, 'YYYY-MM-DD')), \
+                        COALESCE(e.reason, ''), \
+                        EXISTS(SELECT 1 FROM lab_receipt x WHERE x.original_id = e.id) AS reversed \
+                 FROM lab_receipt e \
+                 JOIN lab_request_line l ON l.id = e.line_id \
+                 LEFT JOIN lab_stock s ON s.id = e.stock_id \
+                 LEFT JOIN lab_arrival a ON a.id = e.arrival_id \
+                 LEFT JOIN sys_user u ON u.user_id = e.created_by \
+                 WHERE l.request_id = $1 \
+                   AND e.type IN ('acceptance', 'rejection') \
+                   AND ($2::bigint IS NULL OR e.arrival_id = $2) \
+                   AND ($3::bigint IS NULL OR (e.id = $3 AND e.arrival_id IS NULL)) \
+                   AND ($2::bigint IS NOT NULL OR $3::bigint IS NOT NULL OR e.arrival_id IS NULL OR a.status = 'approved') \
+                 ORDER BY e.id ASC",
+                &[&request_id, &filter_arrival, &filter_receipt],
+            )?;
+
+            let mut by_line: std::collections::HashMap<i64, (i64, Vec<String>, Vec<String>, Vec<String>)> =
+                std::collections::HashMap::new();
+            for er in ev_rows {
+                let lid: i64 = er.get(0);
+                let ev_type: String = er.get(1);
+                let qty_m: i64 = er.get(2);
+                let rej_m: i64 = er.get(3);
+                let loc: String = er.get(4);
+                let wh: String = er.get(5);
+                let actor: String = er.get(6);
+                let date_str: String = er.get(7);
+                let reason: String = er.get(8);
+                let reversed: bool = er.get(9);
+
+                let entry = by_line.entry(lid).or_insert_with(|| (0, vec![], vec![], vec![]));
+                if !reversed && ev_type == "acceptance" {
+                    entry.0 += qty_m;
+                    let place = if !loc.is_empty() {
+                        loc
+                    } else if !wh.is_empty() {
+                        crate::handlers::materials::dict::warehouse_name(&wh).to_string()
+                    } else {
+                        String::new()
+                    };
+                    if !place.is_empty() && !entry.1.contains(&place) {
+                        entry.1.push(place);
+                    }
+                }
+                let person_date = match (actor.trim().is_empty(), date_str.trim().is_empty()) {
+                    (false, false) => format!("{}/{}", actor.trim(), date_str.trim()),
+                    (false, true) => actor.trim().to_string(),
+                    (true, false) => date_str.trim().to_string(),
+                    (true, true) => String::new(),
+                };
+                if !person_date.is_empty() && !entry.2.contains(&person_date) {
+                    entry.2.push(person_date);
+                }
+                let mut note_part = reason.trim().to_string();
+                if reversed {
+                    note_part = if note_part.is_empty() {
+                        "已撤销/冲正".to_string()
+                    } else {
+                        format!("已撤销/冲正：{note_part}")
+                    };
+                } else if ev_type == "rejection" && rej_m > 0 {
+                    note_part = if note_part.is_empty() {
+                        format!("拒收 {}", fmt_qty(rej_m))
+                    } else {
+                        format!("拒收 {}：{note_part}", fmt_qty(rej_m))
+                    };
+                }
+                if !note_part.is_empty() && !entry.3.contains(&note_part) {
+                    entry.3.push(note_part);
+                }
+            }
+
+            let specific_filter = filter_arrival.is_some() || filter_receipt.is_some();
+            let mut row_num = 0usize;
+            for l in &lines {
+                let rec_info = by_line.get(&l.id);
+                if specific_filter && rec_info.is_none() {
+                    continue;
+                }
+                row_num += 1;
+                let (actual_qty_str, loc_str, acceptor_str, note_str) = if let Some((sum_m, locs, accs, notes)) = rec_info {
+                    let q_str = if *sum_m > 0 {
+                        fmt_qty_unit(*sum_m, &l.unit)
+                    } else {
+                        String::new()
+                    };
+                    (q_str, locs.join("；"), accs.join("；"), notes.join("；"))
+                } else {
+                    (String::new(), String::new(), String::new(), String::new())
+                };
+                acceptance_rows.push(vec![
+                    json!(row_num),
+                    json!(l.name),
+                    json!(l.spec),
+                    json!(l.manufacturer),
+                    json!(fmt_qty_unit(l.qty_m, &l.unit)),
+                    json!(l.region_name),
+                    json!(actual_qty_str),
+                    json!(loc_str),
+                    json!(acceptor_str),
+                    json!(note_str),
+                ]);
+            }
         }
+    }
+
+    Ok(PaperContext {
+        kind: kind_norm,
+        source,
+        options,
+        no,
+        title_text,
+        creator,
+        sub_date,
+        reviewer,
+        approved_date,
+        revision: effective_rev,
+        lines,
+        acceptance_rows,
+    })
+}
+
+fn build_paper_payload(
+    conn: &mut postgres::Client,
+    request_id: i64,
+    kind: &str,
+    source: &str,
+    revision: i32,
+) -> Result<Value, AppError> {
+    let ctx = load_paper_context(conn, request_id, kind, source, revision)?;
+    let no = &ctx.no;
+    let title_text = &ctx.title_text;
+    let creator = &ctx.creator;
+    let sub_date = &ctx.sub_date;
+    let reviewer = &ctx.reviewer;
+
+    let (paper_title, columns, widths, rows, signatures, landscape) = match ctx.kind.as_str() {
+        "acceptance" => (
+            "实验室物资到货接收单",
+            json!(["序号", "*物资名称", "*规格型号", "申报厂家", "*申报数量", "归属区域", "实到数量", "存放位置", "验收人/日期", "备注"]),
+            json!([5, 14, 12, 10, 9, 8, 9, 12, 12, 9]),
+            ctx.acceptance_rows
+                .iter()
+                .map(|r| Value::Array(r.clone()))
+                .collect::<Vec<Value>>(),
+            json!([]),
+            true,
+        ),
         "purchase" => {
-            let r_rows: Vec<Value> = lines
+            let r_rows: Vec<Value> = ctx
+                .lines
                 .iter()
                 .enumerate()
-                .map(|(idx, r)| {
+                .map(|(idx, l)| {
+                    let prefix = u8_category_prefix(&l.purchase_code);
+                    let cat_label = u8_category_name(&prefix);
+                    let qty_val = (l.qty_m as f64) / 1000.0;
+                    let note = purchase_note_text(&l.manufacturer, &l.purpose);
                     json!([
                         idx + 1,
-                        r.get::<_, String>(1),
-                        r.get::<_, String>(2),
-                        r.get::<_, String>(3),
-                        r.get::<_, String>(4),
-                        fmt_qty(r.get::<_, i64>(5)),
-                        r.get::<_, String>(8),
-                        r.get::<_, String>(9)
-                    ])
-                })
-                .collect();
-            (
-                "物资采购申请单",
-                json!(["序号", "物资编码", "物资名称", "规格型号", "单位", "采购数量", "参考厂家", "用途"]),
-                json!([5, 14, 18, 16, 6, 10, 14, 17]),
-                r_rows,
-                json!([
-                    format!("请购人：{creator}"),
-                    format!("审核人：{}", if reviewer.is_empty() { "____________" } else { &reviewer }),
-                    "采购经办：____________"
-                ]),
-                true,
-            )
-        }
-        _ => {
-            let r_rows: Vec<Value> = lines
-                .iter()
-                .enumerate()
-                .map(|(idx, r)| {
-                    json!([
-                        idx + 1,
-                        r.get::<_, String>(2),
-                        r.get::<_, String>(3),
-                        r.get::<_, String>(4),
-                        fmt_qty(r.get::<_, i64>(5)),
-                        r.get::<_, String>(7),
-                        r.get::<_, String>(9),
+                        u8_combo_description(l),
+                        prefix,
+                        cat_label,
+                        l.purchase_code,
+                        qty_val,
+                        l.unit,
+                        note,
                         ""
                     ])
                 })
                 .collect();
             (
+                "物资申报周/月计划",
+                json!([
+                    "序号",
+                    "存货名称丨规格丨存货分类丨单位",
+                    "存货大类编码",
+                    "存货大类",
+                    "存货编码",
+                    "数量",
+                    "单位",
+                    "表体备注",
+                    "表体附件链接"
+                ]),
+                json!([5, 24, 8, 12, 13, 8, 6, 14, 10]),
+                r_rows,
+                json!([]),
+                true,
+            )
+        }
+        _ => {
+            let r_rows: Vec<Value> = ctx
+                .lines
+                .iter()
+                .enumerate()
+                .map(|(idx, l)| {
+                    json!([
+                        idx + 1,
+                        l.name,
+                        l.spec,
+                        l.manufacturer,
+                        fmt_qty_unit(l.qty_m, &l.unit),
+                        l.region_name,
+                        l.author_name,
+                        l.purpose
+                    ])
+                })
+                .collect();
+            (
                 "实验室物资申报单",
-                json!(["序号", "物资名称", "规格型号", "单位", "申报数量", "归属区域", "用途", "备注"]),
-                json!([5, 20, 18, 7, 10, 12, 18, 10]),
+                json!(["序号", "*物资名称", "*规格型号", "申报厂家", "*申报数量", "归属区域", "填报人", "备注"]),
+                json!([6, 18, 16, 12, 11, 11, 10, 16]),
                 r_rows,
                 json!([
-                    format!("申报人签字：{creator}"),
-                    format!("审核人签字：{}", if reviewer.is_empty() { "____________" } else { &reviewer }),
-                    "审核日期：____________"
+                    format!("申报人：{creator}"),
+                    format!("审核人：{reviewer}")
                 ]),
                 false,
             )
         }
     };
 
+    let mut facts = vec![
+        format!("单号：{no} · 主题：{title_text}"),
+        format!(
+            "申报人：{creator} · 提交日期：{}",
+            if sub_date.is_empty() { "未提交" } else { sub_date }
+        ),
+    ];
+    if !ctx.approved_date.is_empty() {
+        facts.push(format!(
+            "审核人：{} · 审核日期：{}",
+            if reviewer.is_empty() { "未记录" } else { reviewer },
+            ctx.approved_date
+        ));
+    }
+
     Ok(json!({
         "title": paper_title,
-        "no": no,
-        "revision": if revision > 0 { revision } else { rev },
-        "source": source,
-        "options": [],
-        "facts": [
-            format!("单号：{no} · 主题：{title_text}"),
-            format!("申报人：{creator} · 提交日期：{}", if sub_date.is_empty() { "未提交" } else { &sub_date })
-        ],
+        "no": ctx.no,
+        "revision": ctx.revision,
+        "source": ctx.source,
+        "options": ctx.options,
+        "facts": facts,
         "columns": columns,
         "widths": widths,
         "rows": rows,
         "signatures": signatures,
         "landscape": landscape
     }))
+}
+
+fn build_paper_xlsx_bytes(ctx: &PaperContext) -> Result<Vec<u8>, AppError> {
+    use rust_xlsxwriter::{Color, Format, FormatAlign, FormatBorder, Formula, Workbook};
+
+    let mut wb = Workbook::new();
+    let ws = wb.add_worksheet();
+
+    let thin = FormatBorder::Thin;
+    let title_fmt = Format::new()
+        .set_bold()
+        .set_font_size(16)
+        .set_align(FormatAlign::Center)
+        .set_align(FormatAlign::VerticalCenter);
+    let cell_fmt = Format::new()
+        .set_border(thin)
+        .set_text_wrap()
+        .set_align(FormatAlign::VerticalCenter);
+    let cell_center_fmt = Format::new()
+        .set_border(thin)
+        .set_text_wrap()
+        .set_align(FormatAlign::Center)
+        .set_align(FormatAlign::VerticalCenter);
+    let cell_text_center_fmt = Format::new()
+        .set_border(thin)
+        .set_num_format("@")
+        .set_align(FormatAlign::Center)
+        .set_align(FormatAlign::VerticalCenter);
+    let cell_text_fmt = Format::new()
+        .set_border(thin)
+        .set_num_format("@")
+        .set_align(FormatAlign::VerticalCenter);
+
+    match ctx.kind.as_str() {
+        "purchase" => {
+            ws.set_name("物资申报").map_err(AppError::internal)?;
+            let note_bold = Format::new().set_bold().set_align(FormatAlign::VerticalCenter);
+            let note_plain = Format::new().set_align(FormatAlign::VerticalCenter);
+            let note_blue = Format::new()
+                .set_background_color(Color::RGB(0xDEEBF7))
+                .set_align(FormatAlign::VerticalCenter);
+            let tbl_head = Format::new()
+                .set_bold()
+                .set_border(thin)
+                .set_align(FormatAlign::Center)
+                .set_align(FormatAlign::VerticalCenter);
+            let grp_orange = Format::new()
+                .set_bold()
+                .set_border(thin)
+                .set_background_color(Color::RGB(0xF4B183))
+                .set_align(FormatAlign::Center)
+                .set_align(FormatAlign::VerticalCenter);
+            let grp_blue = Format::new()
+                .set_bold()
+                .set_border(thin)
+                .set_background_color(Color::RGB(0x9DC3E6))
+                .set_align(FormatAlign::Center)
+                .set_align(FormatAlign::VerticalCenter);
+            let hdr_orange = Format::new()
+                .set_bold()
+                .set_border(thin)
+                .set_text_wrap()
+                .set_background_color(Color::RGB(0xF4B084))
+                .set_align(FormatAlign::Center)
+                .set_align(FormatAlign::VerticalCenter);
+            let hdr_blue = Format::new()
+                .set_bold()
+                .set_border(thin)
+                .set_text_wrap()
+                .set_background_color(Color::RGB(0x9DC3E6))
+                .set_align(FormatAlign::Center)
+                .set_align(FormatAlign::VerticalCenter);
+
+            ws.merge_range(0, 0, 0, 8, "物资申报周/月计划", &title_fmt).map_err(AppError::internal)?;
+            ws.set_row_height(0, 28).map_err(AppError::internal)?;
+            ws.merge_range(1, 0, 1, 8, "使用说明及注意要点：", &note_bold).map_err(AppError::internal)?;
+            ws.merge_range(2, 0, 2, 8, "1.申报时，请确认申报物资类别，原辅料与试剂容易混淆。", &note_blue).map_err(AppError::internal)?;
+            ws.merge_range(3, 0, 3, 8, "2.当申报物资超过200行时，请复制粘贴“带边框的行”，以复制公式。", &note_plain).map_err(AppError::internal)?;
+            ws.merge_range(4, 0, 4, 8, "3.已生成内容可以“整列”复制到U8请购单中，可以参考第三标签页的《U8请购单编制及附件链接生成教程》", &note_blue).map_err(AppError::internal)?;
+            ws.merge_range(5, 0, 5, 8, "4.当存货档案发生新增时，请在第二标签页中手动进行添加（按列标签)，或者在群里联系更新。", &note_plain).map_err(AppError::internal)?;
+
+            ws.merge_range(6, 0, 6, 1, "存货类别（存货编码前2位)", &tbl_head).map_err(AppError::internal)?;
+            for (idx, (code, label)) in U8_CATEGORY_TABLE.iter().enumerate() {
+                let r = 7 + idx as u32;
+                ws.write_string_with_format(r, 0, *code, &cell_text_center_fmt).map_err(AppError::internal)?;
+                ws.write_string_with_format(r, 1, *label, &cell_fmt).map_err(AppError::internal)?;
+            }
+
+            ws.write_string_with_format(16, 0, "", &cell_center_fmt).map_err(AppError::internal)?;
+            ws.write_string_with_format(16, 1, "无需复制到U8", &grp_orange).map_err(AppError::internal)?;
+            ws.merge_range(16, 2, 16, 3, "无需复制到U8", &grp_orange).map_err(AppError::internal)?;
+            ws.write_string_with_format(16, 4, "需复制到U8", &grp_blue).map_err(AppError::internal)?;
+            ws.write_string_with_format(16, 5, "需复制到U8", &grp_blue).map_err(AppError::internal)?;
+            ws.write_string_with_format(16, 6, "", &cell_center_fmt).map_err(AppError::internal)?;
+            ws.write_string_with_format(16, 7, "需复制到U8", &grp_blue).map_err(AppError::internal)?;
+            ws.write_string_with_format(16, 8, "需复制到U8", &grp_blue).map_err(AppError::internal)?;
+            ws.set_row_height(16, 22).map_err(AppError::internal)?;
+
+            ws.write_string_with_format(17, 0, "序号", &hdr_orange).map_err(AppError::internal)?;
+            ws.write_string_with_format(17, 1, "存货名称丨规格丨存货分类丨单位\n录入关键字以模糊录入", &hdr_orange).map_err(AppError::internal)?;
+            ws.merge_range(17, 2, 17, 3, "存货大类\n自动生成丨请勿手改", &hdr_orange).map_err(AppError::internal)?;
+            ws.write_string_with_format(17, 4, "存货编码\n自动生成丨请勿手改", &hdr_blue).map_err(AppError::internal)?;
+            ws.write_string_with_format(17, 5, "数量\n手动填写", &hdr_blue).map_err(AppError::internal)?;
+            ws.write_string_with_format(17, 6, "单位", &hdr_blue).map_err(AppError::internal)?;
+            ws.write_string_with_format(17, 7, "表体备注\n手动填写", &hdr_blue).map_err(AppError::internal)?;
+            ws.write_string_with_format(17, 8, "表体附件链接\n请勿输入除链接外的其他内容！丨生成后手动填写", &hdr_blue).map_err(AppError::internal)?;
+            ws.set_row_height(17, 42).map_err(AppError::internal)?;
+
+            for (idx, line) in ctx.lines.iter().enumerate() {
+                let row = 18 + idx as u32;
+                let excel_row = row + 1;
+                let prefix = u8_category_prefix(&line.purchase_code);
+                let cat_label = u8_category_name(&prefix);
+                let note = purchase_note_text(&line.manufacturer, &line.purpose);
+
+                ws.write_number_with_format(row, 0, (idx + 1) as f64, &cell_center_fmt).map_err(AppError::internal)?;
+                ws.write_string_with_format(row, 1, u8_combo_description(line), &cell_fmt).map_err(AppError::internal)?;
+                ws.write_formula_with_format(
+                    row,
+                    2,
+                    Formula::new(format!("=LEFT(CLEAN(E{excel_row}),2)")).set_result(&prefix),
+                    &cell_text_center_fmt,
+                )
+                .map_err(AppError::internal)?;
+                ws.write_formula_with_format(
+                    row,
+                    3,
+                    Formula::new(format!("=IFERROR(VLOOKUP(C{excel_row},$A$8:$B$16,2,FALSE),\"\")"))
+                        .set_result(cat_label),
+                    &cell_center_fmt,
+                )
+                .map_err(AppError::internal)?;
+                ws.write_string_with_format(row, 4, &line.purchase_code, &cell_text_fmt).map_err(AppError::internal)?;
+                ws.write_number_with_format(row, 5, (line.qty_m as f64) / 1000.0, &cell_center_fmt).map_err(AppError::internal)?;
+                ws.write_string_with_format(row, 6, &line.unit, &cell_center_fmt).map_err(AppError::internal)?;
+                ws.write_string_with_format(row, 7, &note, &cell_fmt).map_err(AppError::internal)?;
+                ws.write_string_with_format(row, 8, "", &cell_fmt).map_err(AppError::internal)?;
+            }
+
+            let widths = [8.0, 44.0, 10.0, 18.0, 18.0, 12.0, 10.0, 26.0, 30.0];
+            for (c, w) in widths.iter().enumerate() {
+                ws.set_column_width(c as u16, *w).map_err(AppError::internal)?;
+            }
+            ws.set_landscape();
+            ws.set_paper_size(9);
+        }
+        "acceptance" => {
+            ws.set_name("到货接收单").map_err(AppError::internal)?;
+            let hdr_fmt = Format::new()
+                .set_bold()
+                .set_border(thin)
+                .set_text_wrap()
+                .set_background_color(Color::RGB(0xF2F2F2))
+                .set_align(FormatAlign::Center)
+                .set_align(FormatAlign::VerticalCenter);
+
+            ws.merge_range(0, 0, 0, 9, "实验室物资到货接收单", &title_fmt).map_err(AppError::internal)?;
+            ws.set_row_height(0, 28).map_err(AppError::internal)?;
+
+            let headers = [
+                "序号", "*物资名称", "*规格型号", "申报厂家", "*申报数量",
+                "归属区域", "实到数量", "存放位置", "验收人/日期", "备注",
+            ];
+            for (c, h) in headers.iter().enumerate() {
+                ws.write_string_with_format(1, c as u16, *h, &hdr_fmt).map_err(AppError::internal)?;
+            }
+            ws.set_row_height(1, 24).map_err(AppError::internal)?;
+
+            let total_rows = ctx.acceptance_rows.len().max(15);
+            for i in 0..total_rows {
+                let r = (2 + i) as u32;
+                if let Some(vals) = ctx.acceptance_rows.get(i) {
+                    for (c, val) in vals.iter().enumerate() {
+                        let fmt = if matches!(c, 0 | 4 | 5 | 6) { &cell_center_fmt } else { &cell_fmt };
+                        match val {
+                            Value::Number(n) => {
+                                ws.write_number_with_format(r, c as u16, n.as_f64().unwrap_or(0.0), fmt)
+                                    .map_err(AppError::internal)?;
+                            }
+                            Value::String(s) => {
+                                ws.write_string_with_format(r, c as u16, s, fmt).map_err(AppError::internal)?;
+                            }
+                            _ => {
+                                ws.write_string_with_format(r, c as u16, "", fmt).map_err(AppError::internal)?;
+                            }
+                        }
+                    }
+                } else {
+                    for c in 0..10 {
+                        ws.write_string_with_format(r, c, "", &cell_fmt).map_err(AppError::internal)?;
+                    }
+                }
+                ws.set_row_height(r, 22).map_err(AppError::internal)?;
+            }
+
+            let footer_row = (2 + total_rows) as u32;
+            let plain = Format::new().set_align(FormatAlign::VerticalCenter);
+            ws.merge_range(footer_row, 0, footer_row, 1, "", &plain).map_err(AppError::internal)?;
+
+            let widths = [7.0, 20.0, 16.0, 14.0, 12.0, 12.0, 12.0, 18.0, 18.0, 20.0];
+            for (c, w) in widths.iter().enumerate() {
+                ws.set_column_width(c as u16, *w).map_err(AppError::internal)?;
+            }
+            ws.set_landscape();
+            ws.set_paper_size(9);
+        }
+        _ => {
+            ws.set_name("实验室物资申报单").map_err(AppError::internal)?;
+            let hdr_fmt = Format::new()
+                .set_bold()
+                .set_border(thin)
+                .set_text_wrap()
+                .set_background_color(Color::RGB(0xF2F2F2))
+                .set_align(FormatAlign::Center)
+                .set_align(FormatAlign::VerticalCenter);
+
+            ws.merge_range(0, 0, 0, 7, "实验室物资申报单", &title_fmt).map_err(AppError::internal)?;
+            ws.set_row_height(0, 28).map_err(AppError::internal)?;
+
+            let headers = [
+                "序号", "*物资名称", "*规格型号", "申报厂家", "*申报数量", "归属区域", "填报人", "备注",
+            ];
+            for (c, h) in headers.iter().enumerate() {
+                ws.write_string_with_format(1, c as u16, *h, &hdr_fmt).map_err(AppError::internal)?;
+            }
+            ws.set_row_height(1, 24).map_err(AppError::internal)?;
+
+            let total_rows = ctx.lines.len().max(15);
+            for i in 0..total_rows {
+                let r = (2 + i) as u32;
+                if let Some(l) = ctx.lines.get(i) {
+                    ws.write_number_with_format(r, 0, (i + 1) as f64, &cell_center_fmt).map_err(AppError::internal)?;
+                    ws.write_string_with_format(r, 1, &l.name, &cell_fmt).map_err(AppError::internal)?;
+                    ws.write_string_with_format(r, 2, &l.spec, &cell_fmt).map_err(AppError::internal)?;
+                    ws.write_string_with_format(r, 3, &l.manufacturer, &cell_fmt).map_err(AppError::internal)?;
+                    ws.write_string_with_format(r, 4, fmt_qty_unit(l.qty_m, &l.unit), &cell_center_fmt).map_err(AppError::internal)?;
+                    ws.write_string_with_format(r, 5, &l.region_name, &cell_center_fmt).map_err(AppError::internal)?;
+                    ws.write_string_with_format(r, 6, &l.author_name, &cell_center_fmt).map_err(AppError::internal)?;
+                    ws.write_string_with_format(r, 7, &l.purpose, &cell_fmt).map_err(AppError::internal)?;
+                } else {
+                    for c in 0..8 {
+                        ws.write_string_with_format(r, c, "", &cell_fmt).map_err(AppError::internal)?;
+                    }
+                }
+                ws.set_row_height(r, 22).map_err(AppError::internal)?;
+            }
+
+            let footer_row = (2 + total_rows) as u32;
+            let sig_fmt = Format::new().set_align(FormatAlign::VerticalCenter);
+            ws.write_string_with_format(footer_row, 0, format!("申报人：{}", ctx.creator), &sig_fmt)
+                .map_err(AppError::internal)?;
+            ws.write_string_with_format(footer_row, 5, format!("审核人：{}", ctx.reviewer), &sig_fmt)
+                .map_err(AppError::internal)?;
+            ws.set_row_height(footer_row, 24).map_err(AppError::internal)?;
+
+            let widths = [7.0, 22.0, 18.0, 15.0, 12.0, 12.0, 12.0, 22.0];
+            for (c, w) in widths.iter().enumerate() {
+                ws.set_column_width(c as u16, *w).map_err(AppError::internal)?;
+            }
+            ws.set_portrait();
+            ws.set_paper_size(9);
+        }
+    }
+
+    wb.save_to_buffer().map_err(AppError::internal)
 }
 
 /// GET /api/lab/materials/requests/:id/paper
@@ -1644,7 +2371,13 @@ pub async fn get_request_paper(
     auth.require_any_permi(&["materials:basic", "materials:read"])?;
     let id = require_positive_id(&id_raw, "requestId")?;
     let kind = q.kind.unwrap_or_else(|| "request".to_string());
-    let source = q.source.unwrap_or_else(|| "summary".to_string());
+    let source = q.source.unwrap_or_else(|| {
+        if kind == "acceptance" {
+            "summary".to_string()
+        } else {
+            "blank".to_string()
+        }
+    });
     let revision = q.revision.unwrap_or(1);
     let res = state
         .db
@@ -1665,42 +2398,326 @@ pub async fn export_request_paper_xlsx(
     auth.require_any_permi(&["materials:basic", "materials:read"])?;
     let id = require_positive_id(&id_raw, "requestId")?;
     let kind = q.kind.unwrap_or_else(|| "request".to_string());
-    let source = q.source.unwrap_or_else(|| "summary".to_string());
+    let source = q.source.unwrap_or_else(|| {
+        if kind == "acceptance" {
+            "summary".to_string()
+        } else {
+            "blank".to_string()
+        }
+    });
     let revision = q.revision.unwrap_or(1);
 
-    let paper = state
+    let ctx = state
         .db
-        .run(move |conn| build_paper_payload(conn, id, &kind, &source, revision))
+        .run(move |conn| load_paper_context(conn, id, &kind, &source, revision))
         .await?;
 
-    let mut wb = rust_xlsxwriter::Workbook::new();
-    let ws = wb.add_worksheet();
-    let title = paper["title"].as_str().unwrap_or("单据");
-    let _ = ws.write_string(0, 0, title);
-    if let Some(cols) = paper["columns"].as_array() {
-        for (c, col) in cols.iter().enumerate() {
-            let _ = ws.write_string(2, c as u16, col.as_str().unwrap_or(""));
-        }
-    }
-    if let Some(rows) = paper["rows"].as_array() {
-        for (r_idx, row) in rows.iter().enumerate() {
-            if let Some(cells) = row.as_array() {
-                for (c, val) in cells.iter().enumerate() {
-                    let text = match val {
-                        Value::String(s) => s.clone(),
-                        Value::Number(n) => n.to_string(),
-                        _ => String::new(),
-                    };
-                    let _ = ws.write_string((r_idx + 3) as u32, c as u16, &text);
-                }
-            }
-        }
-    }
-    let bytes = wb.save_to_buffer().map_err(AppError::internal)?;
+    let bytes = build_paper_xlsx_bytes(&ctx)?;
     Ok((
         [
             (header::CONTENT_TYPE, "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet".to_string()),
-            (header::CONTENT_DISPOSITION, format!("attachment; filename=\"paper-{id}.xlsx\"")),
+            (header::CONTENT_DISPOSITION, format!("attachment; filename=\"labos-{}-{id}-r{}.xlsx\"", ctx.kind, ctx.revision)),
+            (header::CACHE_CONTROL, "no-store".to_string()),
+        ],
+        bytes,
+    )
+        .into_response())
+}
+
+/// GET /api/lab/materials/requests/:id/summary.xlsx
+pub async fn export_request_summary_xlsx(
+    State(state): State<AppState>,
+    auth: AuthUser,
+    Path(id_raw): Path<String>,
+) -> Result<axum::response::Response, AppError> {
+    use axum::http::header;
+    use axum::response::IntoResponse;
+    use rust_xlsxwriter::{Format, Workbook};
+    if !(auth.has_permi("materials:read") && auth.has_permi("materials:export")) {
+        return Err(AppError::forbidden("没有物资导出权限"));
+    }
+    let id = require_positive_id(&id_raw, "requestId")?;
+
+    let lines = state
+        .db
+        .run(move |conn| {
+            let exists = conn.query_opt("SELECT id FROM lab_request WHERE id = $1", &[&id])?;
+            if exists.is_none() {
+                return Err(AppError::not_found("申报单不存在"));
+            }
+            let rows = conn.query(
+                "SELECT l.id, l.material_id, COALESCE(l.snapshot->>'name', COALESCE(m.name, '')), \
+                        COALESCE(l.snapshot->>'spec', COALESCE(m.specification, '')), \
+                        COALESCE(l.snapshot->>'unit', COALESCE(m.unit, '')), \
+                        l.qty_m, COALESCE(l.manufacturer, ''), COALESCE(g.name, ''), l.warehouse, \
+                        COALESCE(l.purpose, ''), COALESCE(l.snapshot->>'purchaseCode', ''), \
+                        COALESCE(NULLIF(u.nick_name, ''), u.user_name, '') \
+                 FROM lab_request_line l \
+                 JOIN lab_request r ON r.id = l.request_id \
+                 LEFT JOIN lab_material m ON m.id = l.material_id \
+                 LEFT JOIN lab_material_region g ON g.id = l.region_id \
+                 LEFT JOIN sys_user u ON u.user_id = COALESCE(l.author_id, r.created_by) \
+                 WHERE l.request_id = $1 ORDER BY l.id",
+                &[&id],
+            )?;
+            Ok(rows
+                .into_iter()
+                .map(|r| {
+                    (
+                        r.get::<_, i64>(0),
+                        r.get::<_, Option<i64>>(1),
+                        r.get::<_, String>(2),
+                        r.get::<_, String>(3),
+                        r.get::<_, String>(4),
+                        r.get::<_, i64>(5),
+                        r.get::<_, String>(6),
+                        r.get::<_, String>(7),
+                        r.get::<_, String>(8),
+                        r.get::<_, String>(9),
+                        r.get::<_, String>(10),
+                        r.get::<_, String>(11),
+                    )
+                })
+                .collect::<Vec<_>>())
+        })
+        .await?;
+
+    let bytes = tokio::task::spawn_blocking(move || -> Result<Vec<u8>, AppError> {
+        let mut groups: Vec<(Vec<String>, i64)> = Vec::new();
+        for l in &lines {
+            let identity = match l.1 {
+                Some(cid) => format!("catalog:{cid}"),
+                None => format!("unlinked:{}", l.0),
+            };
+            let wh_name = crate::handlers::materials::dict::warehouse_name(&l.8).to_string();
+            let key = vec![
+                identity,
+                l.2.clone(),
+                l.3.clone(),
+                l.4.clone(),
+                l.6.clone(),
+                l.7.clone(),
+                wh_name,
+                l.10.clone(),
+            ];
+            if let Some(existing) = groups.iter_mut().find(|(k, _)| *k == key) {
+                existing.1 += l.5;
+            } else {
+                groups.push((key, l.5));
+            }
+        }
+
+        let mut wb = Workbook::new();
+        let bold = Format::new().set_bold();
+        let summary = wb.add_worksheet();
+        summary.set_name("汇总报送").map_err(AppError::internal)?;
+        for (c, h) in ["物资名称", "规格", "单位", "汇总数量", "厂家要求", "区域", "仓库", "物资身份", "公司存货编码"].iter().enumerate() {
+            summary.write_string_with_format(0, c as u16, *h, &bold).map_err(AppError::internal)?;
+        }
+        for (idx, (k, qty_m)) in groups.into_iter().enumerate() {
+            let r = (idx + 1) as u32;
+            let id_label = if k[0].starts_with("unlinked:") { "未关联，单独列出" } else { &k[0] };
+            summary.write_string(r, 0, &k[1]).map_err(AppError::internal)?;
+            summary.write_string(r, 1, &k[2]).map_err(AppError::internal)?;
+            summary.write_string(r, 2, &k[3]).map_err(AppError::internal)?;
+            summary.write_number(r, 3, qty_m as f64 / 1000.0).map_err(AppError::internal)?;
+            summary.write_string(r, 4, &k[4]).map_err(AppError::internal)?;
+            summary.write_string(r, 5, &k[5]).map_err(AppError::internal)?;
+            summary.write_string(r, 6, &k[6]).map_err(AppError::internal)?;
+            summary.write_string(r, 7, id_label).map_err(AppError::internal)?;
+            summary.write_string(r, 8, &k[7]).map_err(AppError::internal)?;
+        }
+
+        let detail = wb.add_worksheet();
+        detail.set_name("原始填报明细").map_err(AppError::internal)?;
+        for (c, h) in ["填报人", "物资名称", "规格", "单位", "数量", "厂家要求", "区域", "仓库", "用途", "公司存货编码"].iter().enumerate() {
+            detail.write_string_with_format(0, c as u16, *h, &bold).map_err(AppError::internal)?;
+        }
+        for (idx, l) in lines.into_iter().enumerate() {
+            let r = (idx + 1) as u32;
+            let wh_name = crate::handlers::materials::dict::warehouse_name(&l.8).to_string();
+            detail.write_string(r, 0, &l.11).map_err(AppError::internal)?;
+            detail.write_string(r, 1, &l.2).map_err(AppError::internal)?;
+            detail.write_string(r, 2, &l.3).map_err(AppError::internal)?;
+            detail.write_string(r, 3, &l.4).map_err(AppError::internal)?;
+            detail.write_number(r, 4, l.5 as f64 / 1000.0).map_err(AppError::internal)?;
+            detail.write_string(r, 5, &l.6).map_err(AppError::internal)?;
+            detail.write_string(r, 6, &l.7).map_err(AppError::internal)?;
+            detail.write_string(r, 7, &wh_name).map_err(AppError::internal)?;
+            detail.write_string(r, 8, &l.9).map_err(AppError::internal)?;
+            detail.write_string(r, 9, &l.10).map_err(AppError::internal)?;
+        }
+        wb.save_to_buffer().map_err(AppError::internal)
+    })
+    .await
+    .map_err(AppError::internal)??;
+
+    Ok((
+        [
+            (header::CONTENT_TYPE, "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet".to_string()),
+            (header::CONTENT_DISPOSITION, format!("attachment; filename=\"labos-department-summary-{id}.xlsx\"")),
+            (header::CACHE_CONTROL, "no-store".to_string()),
+        ],
+        bytes,
+    )
+        .into_response())
+}
+
+/// GET /api/lab/materials/requests/:id/snapshot/export.xlsx
+pub async fn export_request_snapshot_xlsx(
+    State(state): State<AppState>,
+    auth: AuthUser,
+    Path(id_raw): Path<String>,
+    Query(q): Query<PaperQuery>,
+) -> Result<axum::response::Response, AppError> {
+    use axum::http::header;
+    use axum::response::IntoResponse;
+    use rust_xlsxwriter::{Format, Workbook};
+    if !(auth.has_permi("materials:read") && auth.has_permi("materials:export")) {
+        return Err(AppError::forbidden("没有物资导出权限"));
+    }
+    let id = require_positive_id(&id_raw, "requestId")?;
+    let rev = q.revision.unwrap_or(1);
+
+    let (hdr, items) = state
+        .db
+        .run(move |conn| {
+            let req = conn
+                .query_opt(
+                    "SELECT r.no, r.title, COALESCE(r.purpose, ''), COALESCE(NULLIF(u.nick_name, ''), u.user_name, ''), \
+                            COALESCE(to_char(r.submitted_at, 'YYYY-MM-DD HH24:MI'), to_char(r.created_at, 'YYYY-MM-DD HH24:MI'), ''), \
+                            GREATEST(r.revision, 1) \
+                     FROM lab_request r LEFT JOIN sys_user u ON u.user_id = r.created_by WHERE r.id = $1",
+                    &[&id],
+                )?
+                .ok_or_else(|| AppError::not_found("申报单不存在"))?;
+            let rows = conn.query(
+                "SELECT COALESCE(l.snapshot->>'name', COALESCE(m.name, '')), \
+                        COALESCE(l.snapshot->>'spec', COALESCE(m.specification, '')), \
+                        COALESCE(l.snapshot->>'unit', COALESCE(m.unit, '')), \
+                        l.qty_m, COALESCE(l.manufacturer, ''), COALESCE(c.name, ''), \
+                        COALESCE(g.name, ''), l.warehouse, COALESCE(l.purpose, ''), \
+                        COALESCE(NULLIF(lu.nick_name, ''), lu.user_name, ''), \
+                        COALESCE(l.snapshot->>'code', COALESCE(m.code, '')), \
+                        COALESCE(l.snapshot->>'purchaseCode', '') \
+                 FROM lab_request_line l \
+                 JOIN lab_request r ON r.id = l.request_id \
+                 LEFT JOIN lab_material m ON m.id = l.material_id \
+                 LEFT JOIN lab_material_category c ON c.id = l.category_id \
+                 LEFT JOIN lab_material_region g ON g.id = l.region_id \
+                 LEFT JOIN sys_user lu ON lu.user_id = COALESCE(l.author_id, r.created_by) \
+                 WHERE l.request_id = $1 ORDER BY l.id",
+                &[&id],
+            )?;
+            let mapped: Vec<_> = rows
+                .into_iter()
+                .map(|r| {
+                    (
+                        r.get::<_, String>(0),
+                        r.get::<_, String>(1),
+                        r.get::<_, String>(2),
+                        r.get::<_, i64>(3),
+                        r.get::<_, String>(4),
+                        r.get::<_, String>(5),
+                        r.get::<_, String>(6),
+                        crate::handlers::materials::dict::warehouse_name(&r.get::<_, String>(7)).to_string(),
+                        r.get::<_, String>(8),
+                        r.get::<_, String>(9),
+                        r.get::<_, String>(10),
+                        r.get::<_, String>(11),
+                    )
+                })
+                .collect();
+            Ok((
+                (
+                    req.get::<_, String>(0),
+                    req.get::<_, String>(1),
+                    req.get::<_, String>(2),
+                    req.get::<_, String>(3),
+                    req.get::<_, String>(4),
+                    if rev > 0 { rev } else { req.get::<_, i32>(5) },
+                ),
+                mapped,
+            ))
+        })
+        .await?;
+
+    let effective_rev = hdr.5;
+    let bytes = tokio::task::spawn_blocking(move || -> Result<Vec<u8>, AppError> {
+        let mut wb = Workbook::new();
+        let bold = Format::new().set_bold();
+
+        let sheet = wb.add_worksheet();
+        sheet.set_name("十列核对单").map_err(AppError::internal)?;
+        sheet.write_string_with_format(0, 0, format!("物资申报核对单 · {} · r{}", hdr.0, hdr.5), &bold).map_err(AppError::internal)?;
+        sheet.write_string(1, 0, &hdr.1).map_err(AppError::internal)?;
+        sheet.write_string(2, 0, format!("申报人：{}　提交日期：{}", hdr.3, hdr.4.chars().take(10).collect::<String>())).map_err(AppError::internal)?;
+        sheet.write_string(3, 0, "第______次到货　到货日期：____________　验收人：____________").map_err(AppError::internal)?;
+        for (c, h) in ["序号", "物资名称／规格", "单位", "申报量", "申报厂家", "区域／仓库", "用途", "核对", "本次实到", "备注"].iter().enumerate() {
+            sheet.write_string_with_format(4, c as u16, *h, &bold).map_err(AppError::internal)?;
+        }
+        for (idx, it) in items.iter().enumerate() {
+            let sr = (idx + 5) as u32;
+            let qty = it.3 as f64 / 1000.0;
+            sheet.write_number(sr, 0, (idx + 1) as f64).map_err(AppError::internal)?;
+            sheet.write_string(sr, 1, format!("{}\n{}", it.0, it.1).trim()).map_err(AppError::internal)?;
+            sheet.write_string(sr, 2, &it.2).map_err(AppError::internal)?;
+            sheet.write_number(sr, 3, qty).map_err(AppError::internal)?;
+            sheet.write_string(sr, 4, if it.4.is_empty() { "未指定" } else { &it.4 }).map_err(AppError::internal)?;
+            sheet.write_string(sr, 5, format!("{}\n{}", it.6, it.7).trim()).map_err(AppError::internal)?;
+            sheet.write_string(sr, 6, if it.8.is_empty() { "—" } else { &it.8 }).map_err(AppError::internal)?;
+            sheet.write_string(sr, 7, "□").map_err(AppError::internal)?;
+        }
+
+        let info = wb.add_worksheet();
+        info.set_name("申报单信息").map_err(AppError::internal)?;
+        for (c, h) in ["单号", "主题", "说明", "修订版", "创建人", "提交时间"].iter().enumerate() {
+            info.write_string_with_format(0, c as u16, *h, &bold).map_err(AppError::internal)?;
+        }
+        info.write_string(1, 0, &hdr.0).map_err(AppError::internal)?;
+        info.write_string(1, 1, &hdr.1).map_err(AppError::internal)?;
+        info.write_string(1, 2, &hdr.2).map_err(AppError::internal)?;
+        info.write_number(1, 3, hdr.5 as f64).map_err(AppError::internal)?;
+        info.write_string(1, 4, &hdr.3).map_err(AppError::internal)?;
+        info.write_string(1, 5, &hdr.4).map_err(AppError::internal)?;
+
+        let details = wb.add_worksheet();
+        details.set_name("申报明细").map_err(AppError::internal)?;
+        for (c, h) in ["核对√", "本次实到", "备注", "物资名称", "规格", "单位", "申报数量", "厂家", "分类", "归属区域", "仓库", "用途", "填报人", "物资编码", "公司存货编码"].iter().enumerate() {
+            details.write_string_with_format(0, c as u16, *h, &bold).map_err(AppError::internal)?;
+        }
+        for (idx, it) in items.iter().enumerate() {
+            let dr = (idx + 1) as u32;
+            let qty = it.3 as f64 / 1000.0;
+            details.write_string(dr, 3, &it.0).map_err(AppError::internal)?;
+            details.write_string(dr, 4, &it.1).map_err(AppError::internal)?;
+            details.write_string(dr, 5, &it.2).map_err(AppError::internal)?;
+            details.write_number(dr, 6, qty).map_err(AppError::internal)?;
+            details.write_string(dr, 7, &it.4).map_err(AppError::internal)?;
+            details.write_string(dr, 8, &it.5).map_err(AppError::internal)?;
+            details.write_string(dr, 9, &it.6).map_err(AppError::internal)?;
+            details.write_string(dr, 10, &it.7).map_err(AppError::internal)?;
+            details.write_string(dr, 11, &it.8).map_err(AppError::internal)?;
+            details.write_string(dr, 12, &it.9).map_err(AppError::internal)?;
+            details.write_string(dr, 13, &it.10).map_err(AppError::internal)?;
+            details.write_string(dr, 14, &it.11).map_err(AppError::internal)?;
+        }
+
+        let notes = wb.add_worksheet();
+        notes.set_name("填写说明").map_err(AppError::internal)?;
+        notes.write_string_with_format(0, 0, "说明", &bold).map_err(AppError::internal)?;
+        notes.write_string(1, 0, "这是固定申报版本，不含当前验收进度或金额。纸面勾选与填写不会自动入库。").map_err(AppError::internal)?;
+
+        wb.save_to_buffer().map_err(AppError::internal)
+    })
+    .await
+    .map_err(AppError::internal)??;
+
+    Ok((
+        [
+            (header::CONTENT_TYPE, "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet".to_string()),
+            (header::CONTENT_DISPOSITION, format!("attachment; filename=\"labos-request-{id}-r{effective_rev}.xlsx\"")),
+            (header::CACHE_CONTROL, "no-store".to_string()),
         ],
         bytes,
     )
@@ -2158,4 +3175,132 @@ pub async fn resolve_issue_incident(
         })
         .await?;
     Ok(Json(json!({ "ok": true })))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::io::{Cursor, Read};
+    use zip::ZipArchive;
+
+    fn sample_context(kind: &str) -> PaperContext {
+        let line = PaperLineRow {
+            id: 1,
+            purchase_code: "17022702058".to_string(),
+            name: "正己烷".to_string(),
+            spec: "HPLC/4L".to_string(),
+            unit: "瓶".to_string(),
+            qty_m: 5000,
+            region_name: "理化".to_string(),
+            category_name: "烷".to_string(),
+            manufacturer: "科密欧".to_string(),
+            purpose: "色谱分析".to_string(),
+            author_name: "lqc".to_string(),
+        };
+        let acceptance_rows = vec![vec![
+            json!(1),
+            json!("甲醇"),
+            json!("AR/500ml"),
+            json!("科密欧"),
+            json!("5瓶"),
+            json!("理化"),
+            json!("5瓶"),
+            json!("试剂柜A1"),
+            json!("张三/2026-12-16"),
+            json!("完好"),
+        ]];
+        PaperContext {
+            kind: kind.to_string(),
+            source: "summary".to_string(),
+            options: vec![],
+            no: "SQ-20261216-0001".to_string(),
+            title_text: "实验耗材采购".to_string(),
+            creator: "lqc".to_string(),
+            sub_date: "2026-12-16".to_string(),
+            reviewer: "王主任".to_string(),
+            approved_date: "2026-12-16".to_string(),
+            revision: 1,
+            lines: vec![line],
+            acceptance_rows,
+        }
+    }
+
+    fn read_sheet_xml(bytes: &[u8]) -> String {
+        let mut archive = ZipArchive::new(Cursor::new(bytes)).expect("valid xlsx zip");
+        let mut xml = String::new();
+        for i in 0..archive.len() {
+            let mut file = archive.by_index(i).unwrap();
+            if file.name() == "xl/worksheets/sheet1.xml" || file.name() == "xl/workbook.xml" || file.name() == "xl/sharedStrings.xml" {
+                let mut part = String::new();
+                file.read_to_string(&mut part).unwrap();
+                xml.push_str(&part);
+            }
+        }
+        xml
+    }
+
+    #[test]
+    fn purchase_template_contains_u8_structure_and_formulas() {
+        let bytes = build_paper_xlsx_bytes(&sample_context("purchase")).expect("purchase xlsx");
+        assert!(bytes.starts_with(b"PK"));
+        let xml = read_sheet_xml(&bytes);
+        assert!(xml.contains("物资申报周/月计划"));
+        assert!(xml.contains("无需复制到U8"));
+        assert!(xml.contains("需复制到U8"));
+        assert!(xml.contains("17022702058丨正己烷丨HPLC/4L丨烷丨瓶"));
+        assert!(xml.contains("LEFT(CLEAN(E19),2)"));
+        assert!(xml.contains("IFERROR(VLOOKUP(C19,$A$8:$B$16,2,FALSE),\"\")"));
+        assert!(xml.contains("试验仪器试剂"));
+    }
+
+    #[test]
+    fn request_template_contains_eight_columns_and_signatures() {
+        let bytes = build_paper_xlsx_bytes(&sample_context("request")).expect("request xlsx");
+        assert!(bytes.starts_with(b"PK"));
+        let xml = read_sheet_xml(&bytes);
+        assert!(xml.contains("实验室物资申报单"));
+        assert!(xml.contains("*物资名称"));
+        assert!(xml.contains("5瓶"));
+        assert!(xml.contains("申报人：lqc"));
+        assert!(xml.contains("审核人：王主任"));
+    }
+
+    #[test]
+    fn acceptance_template_contains_ten_columns_and_receipt_fields() {
+        let bytes = build_paper_xlsx_bytes(&sample_context("acceptance")).expect("acceptance xlsx");
+        assert!(bytes.starts_with(b"PK"));
+        let xml = read_sheet_xml(&bytes);
+        assert!(xml.contains("实验室物资到货接收单"));
+        assert!(xml.contains("到货接收单"));
+        assert!(xml.contains("实到数量"));
+        assert!(xml.contains("存放位置"));
+        assert!(xml.contains("验收人/日期"));
+        assert!(xml.contains("张三/2026-12-16"));
+    }
+
+    #[test]
+    fn calamine_reads_all_three_generated_templates() {
+        use calamine::{open_workbook_from_rs, Reader, Xlsx};
+
+        let p_bytes = build_paper_xlsx_bytes(&sample_context("purchase")).unwrap();
+        let mut p_wb: Xlsx<_> = open_workbook_from_rs(Cursor::new(p_bytes)).unwrap();
+        assert_eq!(p_wb.sheet_names(), vec!["物资申报".to_string()]);
+        let p_range = p_wb.worksheet_range("物资申报").unwrap();
+        assert_eq!(p_range.get_value((0, 0)).unwrap().to_string(), "物资申报周/月计划");
+        assert_eq!(p_range.get_value((18, 4)).unwrap().to_string(), "17022702058");
+
+        let r_bytes = build_paper_xlsx_bytes(&sample_context("request")).unwrap();
+        let mut r_wb: Xlsx<_> = open_workbook_from_rs(Cursor::new(r_bytes)).unwrap();
+        assert_eq!(r_wb.sheet_names(), vec!["实验室物资申报单".to_string()]);
+        let r_range = r_wb.worksheet_range("实验室物资申报单").unwrap();
+        assert_eq!(r_range.get_value((0, 0)).unwrap().to_string(), "实验室物资申报单");
+        assert_eq!(r_range.get_value((2, 4)).unwrap().to_string(), "5瓶");
+
+        let a_bytes = build_paper_xlsx_bytes(&sample_context("acceptance")).unwrap();
+        let mut a_wb: Xlsx<_> = open_workbook_from_rs(Cursor::new(a_bytes)).unwrap();
+        assert_eq!(a_wb.sheet_names(), vec!["到货接收单".to_string()]);
+        let a_range = a_wb.worksheet_range("到货接收单").unwrap();
+        assert_eq!(a_range.get_value((0, 0)).unwrap().to_string(), "实验室物资到货接收单");
+        assert_eq!(a_range.get_value((2, 6)).unwrap().to_string(), "5瓶");
+    }
 }

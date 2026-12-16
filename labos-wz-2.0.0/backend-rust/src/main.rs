@@ -53,6 +53,7 @@ fn main() {
             )
             .route("/ui-config/dashboard", get(handlers::ui_config::list_dashboard))
             .route("/ui-config/:panel", get(handlers::ui_config::list_panel))
+            .route("/ui-config/:panel/reset", post(handlers::ui_config::reset_panel))
             .route(
                 "/ui-config/:panel/:key",
                 put(handlers::ui_config::save_nav_or_dashboard),
@@ -102,13 +103,20 @@ fn main() {
             .route("/materials/stock/position", get(handlers::materials::stock::position))
             .route("/materials/stock/units", get(handlers::materials::stock::units))
             .route("/materials/stock/units/:id/movements", get(handlers::materials::stock::unit_movements))
+            .route(
+                "/materials/stock/:scope/:id/opening",
+                get(handlers::materials::batch4::get_stock_opening)
+                    .put(handlers::materials::batch4::update_stock_opening),
+            )
             .route("/materials/stock/location", put(handlers::materials::stock::put_location))
             .route(
                 "/materials/catalog",
                 get(handlers::materials::catalog::list).post(handlers::materials::catalog::create),
             )
+            .route("/materials/catalog/template", get(handlers::materials::exports::catalog_template_xlsx))
             .route("/materials/catalog/:id", get(handlers::materials::catalog::detail))
             .route("/materials/numbering-rules", get(handlers::materials::catalog::numbering_rules))
+            .route("/materials/numbering-rules/:kind", put(handlers::materials::extras::update_numbering_rule))
             .route("/materials/purchase-catalog", get(handlers::materials::purchase_catalog::list))
             .route("/materials/purchase-catalog/import", post(handlers::materials::purchase_catalog::import_xls))
             // Materials (Phase 2B: Requests, Arrivals, Issues, Openings, Counts, Watch, Exports, Integration)
@@ -152,8 +160,8 @@ fn main() {
             .route("/materials/receipts/:id/:action", post(handlers::materials::arrivals::receipt_action))
             .route("/materials/requests/:id/revisions", get(handlers::materials::extras::list_request_revisions))
             .route("/materials/requests/:id/snapshot", get(handlers::materials::extras::get_request_snapshot))
-            .route("/materials/requests/:id/snapshot/export.xlsx", get(handlers::materials::extras::export_request_paper_xlsx))
-            .route("/materials/requests/:id/summary.xlsx", get(handlers::materials::extras::export_request_paper_xlsx))
+            .route("/materials/requests/:id/snapshot/export.xlsx", get(handlers::materials::extras::export_request_snapshot_xlsx))
+            .route("/materials/requests/:id/summary.xlsx", get(handlers::materials::extras::export_request_summary_xlsx))
             .route("/materials/requests/:id/paper", get(handlers::materials::extras::get_request_paper))
             .route("/materials/requests/:id/paper.xlsx", get(handlers::materials::extras::export_request_paper_xlsx))
             .route(
@@ -200,9 +208,12 @@ fn main() {
                 axum::routing::patch(handlers::materials::batch4::patch_storage_place)
                     .delete(handlers::materials::batch4::delete_storage_place),
             )
+            .route("/materials/guest-borrows/labels/prepare", post(handlers::materials::batch4::prepare_guest_label))
+            .route("/materials/guest-borrows/labels/revoke", post(handlers::materials::batch4::revoke_guest_label))
             .route("/materials/guest-borrows/:id/:action", post(handlers::materials::batch4::guest_borrow_action))
             .route("/public-borrow/items/:kind/:code", get(handlers::materials::batch4::public_borrow_item))
             .route("/public-borrow/items/:kind/:code/requests", post(handlers::materials::batch4::public_borrow_request))
+            .route("/public-borrow/claim", post(handlers::materials::batch4::public_borrow_claim))
             .route("/public-borrow/return", post(handlers::materials::batch4::public_borrow_return))
             .route(
                 "/materials/inventory-counts",
@@ -237,6 +248,7 @@ fn main() {
                 get(handlers::materials::extras::list_families)
                     .post(handlers::materials::extras::create_family),
             )
+            .route("/materials/families/:id", put(handlers::materials::extras::rename_family))
             .route("/materials/families/membership", post(handlers::materials::extras::update_family_membership))
             .route("/materials/incidents", get(handlers::materials::extras::list_incidents))
             .route("/materials/incidents/stocks/:id", get(handlers::materials::extras::get_stock_incidents))
@@ -251,7 +263,11 @@ fn main() {
             .route("/materials/inventory-counts/:id/lines/:lineId/remove", post(handlers::materials::extras::remove_count_line))
             .route("/materials/inventory-counts/:id/lines/:lineId/refresh", post(handlers::materials::extras::refresh_count_line))
             .route("/materials/inventory-counts/:id/submit", post(handlers::materials::extras::submit_count))
-            .route("/materials/unit-label-rule", get(handlers::materials::extras::get_unit_label_rule))
+            .route(
+                "/materials/unit-label-rule",
+                get(handlers::materials::extras::get_unit_label_rule)
+                    .put(handlers::materials::extras::update_unit_label_rule),
+            )
             .route("/materials/catalog/:id/opening-items", get(handlers::materials::extras::catalog_opening_items))
             .route("/materials/catalog/:id/thresholds", get(handlers::materials::extras::get_catalog_thresholds))
             .route("/materials/:scope/:id/environment", get(handlers::materials::extras::get_environment))
@@ -300,7 +316,7 @@ fn main() {
             .route("/notifications/push-now", post(handlers::materials::opening_counts::push_watch_now))
             .route("/notifications/:month/read", post(handlers::materials::opening_counts::mark_notification_read))
             .route("/materials/export.xlsx", get(handlers::materials::exports::export_stock_xlsx))
-            .route("/materials/catalog/export.xlsx", get(handlers::materials::exports::export_stock_xlsx))
+            .route("/materials/catalog/export.xlsx", get(handlers::materials::exports::catalog_export_xlsx))
             .route("/integration/v1/manifest", get(handlers::materials::exports::integration_manifest))
             .route(
                 "/integration/v1/connections",

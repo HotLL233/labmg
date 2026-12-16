@@ -181,3 +181,24 @@ pub async fn delete_nav(
         .await?;
     Ok(ajax_empty())
 }
+
+pub async fn reset_panel(
+    State(state): State<AppState>,
+    auth: AuthUser,
+    Path(panel): Path<String>,
+) -> Result<Json<Value>, AppError> {
+    auth.require_admin()?;
+    let table = table_for(&panel)?;
+    let p_clone = panel.clone();
+    state
+        .db
+        .run(move |conn| {
+            let mut tx = conn.transaction()?;
+            tx.execute(&format!("DELETE FROM {table}"), &[])?;
+            tx.execute(&format!("INSERT INTO {table} SELECT * FROM {table}_defaults"), &[])?;
+            tx.commit()?;
+            Ok(())
+        })
+        .await?;
+    list_panel(State(state), auth, Path(p_clone)).await
+}

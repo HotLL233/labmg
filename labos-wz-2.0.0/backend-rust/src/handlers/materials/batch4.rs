@@ -493,6 +493,74 @@ pub async fn public_borrow_item(
     let res = state
         .db
         .run(move |conn| {
+            if kind == "unit" {
+                if let Some(row) = conn.query_opt(
+                    "SELECT s.id, s.material_id, m.code, m.name, COALESCE(m.specification, ''), COALESCE(m.unit, ''), \
+                            s.warehouse, CASE WHEN u.state = 'in_stock' THEN 1000::bigint ELSE 0::bigint END, \
+                            u.code, s.region_id, s.batch, COALESCE(s.expiry_date::text, ''), s.manufacturer, \
+                            m.tracking_mode, u.public_borrow_enabled \
+                     FROM lab_stock_unit u \
+                     JOIN lab_stock s ON s.id = u.stock_id \
+                     JOIN lab_material m ON m.id = s.material_id \
+                     WHERE u.public_borrow_id::text = $1 AND u.public_scan_enabled AND u.state <> 'reversed' AND m.active",
+                    &[&code],
+                )? {
+                    let qty_m: i64 = row.get(7);
+                    return Ok(json!({
+                        "kind": "unit",
+                        "code": code,
+                        "stockId": row.get::<_, i64>(0),
+                        "catalogId": row.get::<_, i64>(1),
+                        "materialCode": row.get::<_, String>(2),
+                        "name": row.get::<_, String>(3),
+                        "spec": row.get::<_, String>(4),
+                        "unit": row.get::<_, String>(5),
+                        "warehouse": row.get::<_, String>(6),
+                        "qtyM": qty_m,
+                        "availableQtyM": qty_m,
+                        "available": qty_m > 0,
+                        "unitCode": row.get::<_, String>(8),
+                        "regionId": row.get::<_, Option<i64>>(9),
+                        "batch": row.get::<_, String>(10),
+                        "expiryDate": row.get::<_, String>(11),
+                        "manufacturer": row.get::<_, String>(12),
+                        "trackingMode": row.get::<_, String>(13),
+                        "guestBorrowEnabled": row.get::<_, bool>(14),
+                    }));
+                }
+            } else if let Some(row) = conn.query_opt(
+                "SELECT s.id, s.material_id, m.code, m.name, COALESCE(m.specification, ''), COALESCE(m.unit, ''), \
+                        s.warehouse, s.qty_m, s.region_id, s.batch, COALESCE(s.expiry_date::text, ''), \
+                        s.manufacturer, m.tracking_mode, s.public_borrow_enabled \
+                 FROM lab_stock s \
+                 JOIN lab_material m ON m.id = s.material_id \
+                 WHERE s.public_borrow_id::text = $1 AND s.public_scan_enabled AND m.active",
+                &[&code],
+            )? {
+                let qty_m: i64 = row.get(7);
+                return Ok(json!({
+                    "kind": kind,
+                    "code": code,
+                    "stockId": row.get::<_, i64>(0),
+                    "catalogId": row.get::<_, i64>(1),
+                    "materialCode": row.get::<_, String>(2),
+                    "name": row.get::<_, String>(3),
+                    "spec": row.get::<_, String>(4),
+                    "unit": row.get::<_, String>(5),
+                    "warehouse": row.get::<_, String>(6),
+                    "qtyM": qty_m,
+                    "availableQtyM": qty_m,
+                    "available": qty_m > 0,
+                    "unitCode": "",
+                    "regionId": row.get::<_, Option<i64>>(8),
+                    "batch": row.get::<_, String>(9),
+                    "expiryDate": row.get::<_, String>(10),
+                    "manufacturer": row.get::<_, String>(11),
+                    "trackingMode": row.get::<_, String>(12),
+                    "guestBorrowEnabled": row.get::<_, bool>(13),
+                }));
+            }
+
             let row = conn
                 .query_opt(
                     "SELECT s.id, m.id, m.code, m.name, COALESCE(m.specification, ''), COALESCE(m.unit, ''), s.warehouse, s.qty_m
@@ -504,6 +572,7 @@ pub async fn public_borrow_item(
                     &[&code],
                 )?
                 .ok_or_else(|| AppError::not_found("未找到可借用的在库物资"))?;
+            let qty_m: i64 = row.get(7);
             Ok(json!({
                 "kind": kind,
                 "code": code,
@@ -514,7 +583,157 @@ pub async fn public_borrow_item(
                 "spec": row.get::<_, String>(4),
                 "unit": row.get::<_, String>(5),
                 "warehouse": row.get::<_, String>(6),
-                "availableQtyM": row.get::<_, i64>(7),
+                "qtyM": qty_m,
+                "availableQtyM": qty_m,
+                "available": qty_m > 0,
+                "guestBorrowEnabled": true,
+            }))
+        })
+        .await?;
+    Ok(ajax_ok(res))
+}
+
+/// POST /api/lab/materials/guest-borrows/labels/prepare
+pub async fn prepare_guest_label(
+    State(state): State<AppState>,
+    auth: AuthUser,
+    Json(body): Json<Value>,
+) -> Result<Json<Value>, AppError> {
+    if !(auth.has_permi("materials:read") && auth.has_permi("materials:issue") && (auth.is_admin() || auth.has_role("MATERIAL"))) {
+        return Err(AppError::forbidden("没有启用手机扫码标签权限"));
+    }
+    let kind = body.get("kind").and_then(|v| v.as_str()).unwrap_or("").trim().to_string();
+    let id = body.get("id").and_then(|v| v.as_i64()).filter(|v| *v > 0).ok_or_else(|| AppError::bad("物品编号无效"))?;
+    let allow_guest = body.get("allowGuest").and_then(|v| v.as_bool()).unwrap_or(false);
+    let uid = auth.user_id();
+    let uname = auth.username().to_string();
+
+    let res = state
+        .db
+        .run(move |conn| {
+            let mut tx = conn.transaction()?;
+            let code: String = match kind.as_str() {
+                "stock" => {
+                    tx.query_opt(
+                        "SELECT s.id FROM lab_stock s JOIN lab_material m ON m.id = s.material_id \
+                         WHERE s.id = $1 AND m.active AND m.tracking_mode = 'quantity' FOR UPDATE",
+                        &[&id],
+                    )?
+                    .ok_or_else(|| AppError::bad("数量型库存不存在或已停用，请为逐件工具选择单件标签"))?;
+                    tx.query_one(
+                        "UPDATE lab_stock SET public_scan_enabled = true, public_borrow_enabled = (public_borrow_enabled OR $1) \
+                         WHERE id = $2 RETURNING public_borrow_id::text",
+                        &[&allow_guest, &id],
+                    )?
+                    .get(0)
+                }
+                "unit" => {
+                    tx.query_opt(
+                        "SELECT u.id FROM lab_stock_unit u JOIN lab_stock s ON s.id = u.stock_id JOIN lab_material m ON m.id = s.material_id \
+                         WHERE u.id = $1 AND u.state IN ('in_stock', 'issued') AND m.active AND m.tracking_mode = 'unit' FOR UPDATE",
+                        &[&id],
+                    )?
+                    .ok_or_else(|| AppError::bad("工具单件不存在、已作废或物资已停用"))?;
+                    tx.query_one(
+                        "UPDATE lab_stock_unit SET public_scan_enabled = true, public_borrow_enabled = (public_borrow_enabled OR $1) \
+                         WHERE id = $2 RETURNING public_borrow_id::text",
+                        &[&allow_guest, &id],
+                    )?
+                    .get(0)
+                }
+                _ => return Err(AppError::bad("扫码标签类型无效")),
+            };
+            let _ = crate::db::audit_event(&mut tx, "ENABLE", "guest_borrow_label", &format!("{kind}:{id}"), uid, &uname, "启用手机扫码标签");
+            tx.commit()?;
+            Ok(json!({ "kind": kind, "code": code }))
+        })
+        .await?;
+    Ok(ajax_ok(res))
+}
+
+/// POST /api/lab/materials/guest-borrows/labels/revoke
+pub async fn revoke_guest_label(
+    State(state): State<AppState>,
+    auth: AuthUser,
+    Json(body): Json<Value>,
+) -> Result<Json<Value>, AppError> {
+    if !(auth.has_permi("materials:read") && auth.has_permi("materials:issue") && (auth.is_admin() || auth.has_role("MATERIAL"))) {
+        return Err(AppError::forbidden("没有停用手机扫码标签权限"));
+    }
+    let kind = body.get("kind").and_then(|v| v.as_str()).unwrap_or("").trim().to_string();
+    let id = body.get("id").and_then(|v| v.as_i64()).filter(|v| *v > 0).ok_or_else(|| AppError::bad("物品编号无效"))?;
+    let table = match kind.as_str() {
+        "stock" => "lab_stock",
+        "unit" => "lab_stock_unit",
+        _ => return Err(AppError::bad("扫码标签类型无效")),
+    };
+    let uid = auth.user_id();
+    let uname = auth.username().to_string();
+
+    state
+        .db
+        .run(move |conn| {
+            let mut tx = conn.transaction()?;
+            let updated = tx.execute(
+                &format!("UPDATE {table} SET public_borrow_enabled = false, public_scan_enabled = false, public_borrow_id = gen_random_uuid() WHERE id = $1"),
+                &[&id],
+            )?;
+            if updated == 0 {
+                return Err(AppError::not_found("物品不存在"));
+            }
+            let _ = crate::db::audit_event(&mut tx, "REVOKE", "guest_borrow_label", &format!("{kind}:{id}"), uid, &uname, "停用并轮换手机扫码标签");
+            tx.commit()?;
+            Ok(())
+        })
+        .await?;
+    Ok(ajax_ok(json!({ "revoked": true })))
+}
+
+/// POST /api/lab/public-borrow/claim
+pub async fn public_borrow_claim(
+    State(state): State<AppState>,
+    Json(body): Json<Value>,
+) -> Result<Json<Value>, AppError> {
+    use sha2::{Digest, Sha256};
+    let raw_claim = body
+        .get("claim")
+        .and_then(|v| v.as_str())
+        .map(str::trim)
+        .filter(|s| !s.is_empty() && s.len() <= 64)
+        .ok_or_else(|| AppError::bad("借用凭证无效，请重新扫码"))?
+        .to_ascii_lowercase();
+    let hashed = format!("{:x}", Sha256::digest(raw_claim.as_bytes()));
+
+    let res = state
+        .db
+        .run(move |conn| {
+            let row = conn
+                .query_opt(
+                    "SELECT g.status, g.return_requested_m, g.expected_return_date::text, g.rejection_reason, \
+                            m.name, COALESCE(m.specification, ''), COALESCE(m.unit, ''), g.issue_id, COALESCE(i.qty_m, 0) \
+                     FROM lab_guest_borrow g \
+                     JOIN lab_stock s ON s.id = g.stock_id \
+                     JOIN lab_material m ON m.id = s.material_id \
+                     LEFT JOIN lab_issue i ON i.id = g.issue_id \
+                     WHERE g.claim_hash = $1 OR g.claim_hash = $2 \
+                     LIMIT 1",
+                    &[&hashed, &raw_claim],
+                )?
+                .ok_or_else(|| AppError::not_found("凭证无效或记录不存在"))?;
+            let issue_id: Option<i64> = row.get(7);
+            let issued_qty_m: i64 = row.get(8);
+            let borrowed_qty_m = if issue_id.is_some() { issued_qty_m } else { 0 };
+            Ok(json!({
+                "status": row.get::<_, String>(0),
+                "returnRequestedM": row.get::<_, Option<i64>>(1),
+                "expectedReturnDate": row.get::<_, String>(2),
+                "reason": row.get::<_, String>(3),
+                "name": row.get::<_, String>(4),
+                "spec": row.get::<_, String>(5),
+                "unit": row.get::<_, String>(6),
+                "borrowedQtyM": borrowed_qty_m,
+                "damagedQtyM": 0,
+                "lostQtyM": 0,
             }))
         })
         .await?;
@@ -524,7 +743,7 @@ pub async fn public_borrow_item(
 /// POST /api/lab/public-borrow/items/:kind/:code/requests
 pub async fn public_borrow_request(
     State(state): State<AppState>,
-    Path((_kind, code)): Path<(String, String)>,
+    Path((kind, code)): Path<(String, String)>,
     Json(body): Json<Value>,
 ) -> Result<Json<Value>, AppError> {
     use sha2::{Digest, Sha256};
@@ -533,31 +752,67 @@ pub async fn public_borrow_request(
     let purpose = body.get("purpose").and_then(|v| v.as_str()).map(str::trim).filter(|s| !s.is_empty()).ok_or_else(|| AppError::bad("请填写借用用途"))?.to_string();
     let qty_m = parse_qty_m(&body)?;
     let expected = body.get("expectedReturnDate").and_then(|v| v.as_str()).unwrap_or("2099-12-31").trim().to_string();
+    let claim_opt = body.get("claim").and_then(|v| v.as_str()).map(str::trim).filter(|s| !s.is_empty()).map(|s| s.to_ascii_lowercase());
 
     let res = state
         .db
         .run(move |conn| {
-            let stock_id: i64 = conn
-                .query_opt(
-                    "SELECT s.id FROM lab_stock s JOIN lab_material m ON m.id = s.material_id
-                     WHERE (m.code = $1 OR EXISTS(SELECT 1 FROM lab_material_barcode b WHERE b.material_id = m.id AND b.code = $1))
-                       AND s.qty_m >= $2
-                     ORDER BY s.id DESC LIMIT 1",
-                    &[&code, &qty_m],
-                )?
-                .ok_or_else(|| AppError::bad("库存不足或物资不存在"))?
-                .get(0);
+            let (stock_id, unit_id): (i64, Option<i64>) = if kind == "unit" {
+                let row = conn
+                    .query_opt(
+                        "SELECT u.stock_id, u.id FROM lab_stock_unit u JOIN lab_stock s ON s.id = u.stock_id \
+                         WHERE u.public_borrow_id::text = $1 AND u.public_scan_enabled AND u.public_borrow_enabled AND u.state = 'in_stock'",
+                        &[&code],
+                    )?
+                    .ok_or_else(|| AppError::bad("该单件未开放无账号领用或已借出"))?;
+                if qty_m != 1000 {
+                    return Err(AppError::bad("单件工具每次只能申请一件"));
+                }
+                (row.get(0), Some(row.get(1)))
+            } else if let Some(row) = conn.query_opt(
+                "SELECT s.id FROM lab_stock s WHERE s.public_borrow_id::text = $1 AND s.public_scan_enabled AND s.public_borrow_enabled AND s.qty_m >= $2",
+                &[&code, &qty_m],
+            )? {
+                (row.get(0), None)
+            } else {
+                let sid: i64 = conn
+                    .query_opt(
+                        "SELECT s.id FROM lab_stock s JOIN lab_material m ON m.id = s.material_id
+                         WHERE (m.code = $1 OR EXISTS(SELECT 1 FROM lab_material_barcode b WHERE b.material_id = m.id AND b.code = $1))
+                           AND s.qty_m >= $2
+                         ORDER BY s.id DESC LIMIT 1",
+                        &[&code, &qty_m],
+                    )?
+                    .ok_or_else(|| AppError::bad("库存不足或物资不存在"))?
+                    .get(0);
+                (sid, None)
+            };
+
             let ts = chrono::Utc::now().timestamp_nanos_opt().unwrap_or(0);
-            let claim_hash = format!("{:x}", Sha256::digest(format!("claim:{stock_id}:{borrower}:{ts}").as_bytes()));
+            let claim_hash = match &claim_opt {
+                Some(c) => format!("{:x}", Sha256::digest(c.as_bytes())),
+                None => format!("{:x}", Sha256::digest(format!("claim:{stock_id}:{borrower}:{ts}").as_bytes())),
+            };
             let payload_hash = format!("{:x}", Sha256::digest(format!("payload:{stock_id}:{qty_m}:{purpose}").as_bytes()));
+            if let Some(existing) = conn.query_opt(
+                "SELECT payload_hash, status FROM lab_guest_borrow WHERE claim_hash = $1",
+                &[&claim_hash],
+            )? {
+                let old_payload: String = existing.get(0);
+                let old_status: String = existing.get(1);
+                if old_payload != payload_hash {
+                    return Err(AppError::conflict("同一借用凭证不能用于不同内容"));
+                }
+                return Ok(json!({ "accepted": true, "ok": true, "status": old_status, "claimToken": claim_hash }));
+            }
             let id: i64 = conn
                 .query_one(
-                    "INSERT INTO lab_guest_borrow(claim_hash, payload_hash, stock_id, borrower_name, contact, purpose, quantity_m, expected_return_date, status)
-                     VALUES($1, $2, $3, $4, $5, $6, $7, $8::date, 'pending') RETURNING id",
-                    &[&claim_hash, &payload_hash, &stock_id, &borrower, &contact, &purpose, &qty_m, &expected],
+                    "INSERT INTO lab_guest_borrow(claim_hash, payload_hash, stock_id, unit_id, borrower_name, contact, purpose, quantity_m, expected_return_date, status)
+                     VALUES($1, $2, $3, $4, $5, $6, $7, $8, $9::date, 'pending') RETURNING id",
+                    &[&claim_hash, &payload_hash, &stock_id, &unit_id, &borrower, &contact, &purpose, &qty_m, &expected],
                 )?
                 .get(0);
-            Ok(json!({ "ok": true, "id": id, "claimToken": claim_hash }))
+            Ok(json!({ "accepted": true, "ok": true, "id": id, "status": "pending", "claimToken": claim_hash }))
         })
         .await?;
     Ok(ajax_ok(res))
@@ -568,6 +823,42 @@ pub async fn public_borrow_return(
     State(state): State<AppState>,
     Json(body): Json<Value>,
 ) -> Result<Json<Value>, AppError> {
+    use sha2::{Digest, Sha256};
+    if let Some(raw_claim) = body.get("claim").and_then(|v| v.as_str()).map(str::trim).filter(|s| !s.is_empty()).map(str::to_string) {
+        let hashed = format!("{:x}", Sha256::digest(raw_claim.to_ascii_lowercase().as_bytes()));
+        let qty_m = parse_qty_m(&body)?;
+        let res = state
+            .db
+            .run(move |conn| {
+                let row = conn
+                    .query_opt(
+                        "SELECT id, status, unit_id, quantity_m FROM lab_guest_borrow WHERE claim_hash = $1 OR claim_hash = $2 FOR UPDATE",
+                        &[&hashed, &raw_claim],
+                    )?
+                    .ok_or_else(|| AppError::not_found("凭证无效或记录不存在"))?;
+                let id: i64 = row.get(0);
+                let status: String = row.get(1);
+                let unit_id: Option<i64> = row.get(2);
+                let borrowed_m: i64 = row.get(3);
+                if status != "issued" {
+                    return Err(AppError::conflict("该借用当前不能申请归还"));
+                }
+                if unit_id.is_some() && qty_m != 1000 {
+                    return Err(AppError::bad("单件工具归还数量必须为一件"));
+                }
+                if qty_m > borrowed_m {
+                    return Err(AppError::conflict("申请归还数量超过尚未归还数量"));
+                }
+                conn.execute(
+                    "UPDATE lab_guest_borrow SET return_requested_m = $1, return_requested_at = now(), version = version + 1 WHERE id = $2",
+                    &[&qty_m, &id],
+                )?;
+                Ok(json!({ "requested": true, "quantityM": qty_m }))
+            })
+            .await?;
+        return Ok(ajax_ok(res));
+    }
+
     let id = body.get("id").and_then(|v| v.as_i64()).filter(|v| *v > 0).ok_or_else(|| AppError::bad("借用单编号无效"))?;
     state
         .db
@@ -642,4 +933,95 @@ pub async fn delete_storage_place(
         })
         .await?;
     Ok(ajax_ok(json!({ "ok": true })))
+}
+
+/// GET /api/lab/materials/stock/:scope/:id/opening
+pub async fn get_stock_opening(
+    State(state): State<AppState>,
+    auth: AuthUser,
+    Path((scope, id_raw)): Path<(String, String)>,
+) -> Result<Json<Value>, AppError> {
+    auth.require_any_permi(&["materials:read"])?;
+    let table = match scope.as_str() {
+        "batches" => "lab_stock",
+        "units" => "lab_stock_unit",
+        _ => return Err(AppError::not_found("无效的开封对象类型")),
+    };
+    let id = require_positive_id(&id_raw, "id")?;
+    let res = state
+        .db
+        .run(move |conn| {
+            let row = conn
+                .query_opt(
+                    &format!("SELECT id, version, opened_date::text, opened_expiry FROM {table} WHERE id = $1"),
+                    &[&id],
+                )?
+                .ok_or_else(|| AppError::not_found("记录不存在"))?;
+            Ok(json!({
+                "id": row.get::<_, i64>(0),
+                "version": row.get::<_, i32>(1),
+                "openedDate": row.get::<_, Option<String>>(2),
+                "openedExpiry": row.get::<_, Option<String>>(3),
+            }))
+        })
+        .await?;
+    Ok(ajax_ok(res))
+}
+
+/// PUT /api/lab/materials/stock/:scope/:id/opening
+pub async fn update_stock_opening(
+    State(state): State<AppState>,
+    auth: AuthUser,
+    Path((scope, id_raw)): Path<(String, String)>,
+    Json(body): Json<Value>,
+) -> Result<Json<Value>, AppError> {
+    if !(auth.has_permi("materials:read") && auth.has_permi("materials:opening:write")) {
+        return Err(AppError::forbidden("没有维护开封资料的权限"));
+    }
+    let table = match scope.as_str() {
+        "batches" => "lab_stock",
+        "units" => "lab_stock_unit",
+        _ => return Err(AppError::not_found("无效的开封对象类型")),
+    };
+    let id = require_positive_id(&id_raw, "id")?;
+    let version = body.get("version").and_then(|v| v.as_i64()).ok_or_else(|| AppError::bad("缺少版本号"))? as i32;
+    let opened_date_raw = body.get("openedDate").and_then(|v| v.as_str()).map(str::trim).filter(|s| !s.is_empty()).map(str::to_string);
+    let opened_expiry = body.get("openedExpiry").and_then(|v| v.as_str()).map(str::trim).filter(|s| !s.is_empty()).map(str::to_string);
+    let opened_date = match opened_date_raw {
+        Some(ref s) => Some(chrono::NaiveDate::parse_from_str(s, "%Y-%m-%d").map_err(|_| AppError::bad("开封日期格式无效"))?),
+        None => None,
+    };
+    if opened_date.is_none() && opened_expiry.is_some() {
+        return Err(AppError::bad("登记开封后效期须先登记开封日期"));
+    }
+
+    let res = state
+        .db
+        .run(move |conn| {
+            let mut tx = conn.transaction()?;
+            let current: i32 = tx
+                .query_opt(&format!("SELECT version FROM {table} WHERE id = $1 FOR UPDATE"), &[&id])?
+                .ok_or_else(|| AppError::not_found("记录不存在"))?
+                .get(0);
+            if current != version {
+                return Err(AppError::conflict("版本已变化，请重新读取"));
+            }
+            tx.execute(
+                &format!("UPDATE {table} SET opened_date = $1, opened_expiry = $2, version = version + 1 WHERE id = $3"),
+                &[&opened_date, &opened_expiry, &id],
+            )?;
+            let row = tx.query_one(
+                &format!("SELECT id, version, opened_date::text, opened_expiry FROM {table} WHERE id = $1"),
+                &[&id],
+            )?;
+            tx.commit()?;
+            Ok(json!({
+                "id": row.get::<_, i64>(0),
+                "version": row.get::<_, i32>(1),
+                "openedDate": row.get::<_, Option<String>>(2),
+                "openedExpiry": row.get::<_, Option<String>>(3),
+            }))
+        })
+        .await?;
+    Ok(ajax_ok(res))
 }

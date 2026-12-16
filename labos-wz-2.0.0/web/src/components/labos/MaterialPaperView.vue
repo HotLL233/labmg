@@ -64,7 +64,8 @@ function selectSource(source: string) { void router.replace({ query: { revision:
 async function download() {
   if (!paper.value || !kind.value || downloading.value) return
   const data = paper.value; error.value = ''; downloading.value = true
-  try { await materialDownload(paperPath(id.value, revision.value, kind.value, data.source, true), `${data.title}-${data.no}-r${data.revision}.xlsx`) }
+  const safeTitle = data.title.replace(/[\\/:*?"<>|]/g, '-')
+  try { await materialDownload(paperPath(id.value, revision.value, kind.value, data.source, true), `${safeTitle}-${data.no}-r${data.revision}.xlsx`) }
   catch (caught) { error.value = caught instanceof Error ? caught.message : '下载失败。' }
   finally { downloading.value = false }
 }

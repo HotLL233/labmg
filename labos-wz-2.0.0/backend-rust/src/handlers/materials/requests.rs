@@ -141,10 +141,12 @@ fn load_lines(conn: &mut postgres::Client, request_id: i64) -> Result<Vec<Value>
             let rejected_m: i64 = r.get(13);
             let closed_m: i64 = r.get(14);
             let remaining_m = (qty_m - received_m - closed_m).max(0);
+            let purchase_code = snap.get("purchaseCode").and_then(|v| v.as_str()).unwrap_or("").to_string();
             json!({
                 "id": r.get::<_, i64>(0),
                 "catalogId": r.get::<_, Option<i64>>(1),
                 "code": r.get::<_, String>(2),
+                "purchaseCode": purchase_code,
                 "name": r.get::<_, String>(3),
                 "spec": r.get::<_, String>(4),
                 "unit": r.get::<_, String>(5),
@@ -159,6 +161,8 @@ fn load_lines(conn: &mut postgres::Client, request_id: i64) -> Result<Vec<Value>
                 "rejectedM": rejected_m,
                 "closedM": closed_m,
                 "remainingQtyM": remaining_m,
+                "purpose": r.get::<_, String>(15),
+                "manufacturer": r.get::<_, String>(16),
                 "snapshot": snap,
                 "authorId": r.get::<_, i64>(18),
                 "authorName": r.get::<_, String>(19),
@@ -391,6 +395,7 @@ pub async fn add_item(
     let warehouse = body.get("warehouse").and_then(|v| v.as_str()).unwrap_or("MAIN").to_string();
     let purpose = body.get("purpose").and_then(|v| v.as_str()).unwrap_or("").to_string();
     let manufacturer = body.get("manufacturer").and_then(|v| v.as_str()).unwrap_or("").to_string();
+    let purchase_code = body.get("purchaseCode").and_then(|v| v.as_str()).unwrap_or("").trim().to_string();
     let uid = auth.user_id();
 
     let res = state
@@ -405,7 +410,7 @@ pub async fn add_item(
                 return Err(AppError::bad("仅草稿状态可新增明细"));
             }
 
-            let (cat_id, snap_val) = if let Some(cid) = catalog_id {
+            let (cat_id, mut snap_val) = if let Some(cid) = catalog_id {
                 let m = tx
                     .query_opt(
                         "SELECT code, name, specification, unit, category_id, tracking_mode FROM lab_material WHERE id = $1",
@@ -431,6 +436,9 @@ pub async fn add_item(
                 let cid = body.get("categoryId").and_then(|v| v.as_i64());
                 (cid, json!({ "code": c, "name": n, "spec": sp, "unit": un, "trackingMode": "quantity" }))
             };
+            if !purchase_code.is_empty() {
+                snap_val["purchaseCode"] = json!(purchase_code);
+            }
 
             let line_id: i64 = tx
                 .query_one(
@@ -506,6 +514,13 @@ pub async fn submit(
             if updated == 0 {
                 return Err(AppError::bad("仅草稿状态可以提交"));
             }
+            tx.execute(
+                "INSERT INTO lab_request_revision(request_id, revision, snapshot, reason, actor_id) \
+                 SELECT $1, r.revision, lab_request_paper($1)::text, '初次提交', $2 \
+                 FROM lab_request r WHERE r.id = $1 \
+                 ON CONFLICT (request_id, revision) DO NOTHING",
+                &[&id, &uid],
+            )?;
             let _ = audit_event(&mut tx, "SUBMIT", "requests", &id.to_string(), uid, &uname, "提交物资申报");
             tx.commit()?;
             build_request_detail(conn, id, &auth_c)
@@ -740,8 +755,9 @@ fn insert_request_item_tx(
     let warehouse = item.get("warehouse").and_then(|v| v.as_str()).unwrap_or("MAIN").to_string();
     let purpose = item.get("purpose").and_then(|v| v.as_str()).unwrap_or("").to_string();
     let manufacturer = item.get("manufacturer").and_then(|v| v.as_str()).unwrap_or("").to_string();
+    let purchase_code = item.get("purchaseCode").and_then(|v| v.as_str()).unwrap_or("").trim().to_string();
 
-    let (cat_id, snap_val) = if let Some(cid) = catalog_id {
+    let (cat_id, mut snap_val) = if let Some(cid) = catalog_id {
         let m = tx
             .query_opt(
                 "SELECT code, name, specification, unit, category_id, tracking_mode FROM lab_material WHERE id = $1",
@@ -773,6 +789,9 @@ fn insert_request_item_tx(
         let cid = item.get("categoryId").and_then(|v| v.as_i64());
         (cid, json!({ "code": c, "name": n, "spec": sp, "unit": un, "trackingMode": "quantity" }))
     };
+    if !purchase_code.is_empty() {
+        snap_val["purchaseCode"] = json!(purchase_code);
+    }
 
     let line_id: i64 = tx
         .query_one(
@@ -936,13 +955,16 @@ pub async fn link_item_catalog(
                 .get(0)
             };
             let code: String = tx.query_one("SELECT code FROM lab_material WHERE id = $1", &[&catalog_id])?.get(0);
-            let new_snap = json!({
+            let mut new_snap = json!({
                 "code": code,
                 "name": final_name,
                 "spec": final_spec,
                 "unit": final_unit,
                 "trackingMode": tracking_mode,
             });
+            if let Some(pc) = old_snap.get("purchaseCode").and_then(|v| v.as_str()).filter(|s| !s.is_empty()) {
+                new_snap["purchaseCode"] = json!(pc);
+            }
             tx.execute(
                 "UPDATE lab_request_line SET material_id = $1, category_id = COALESCE($2, category_id), snapshot = $3 WHERE id = $4",
                 &[&catalog_id, &category_id, &new_snap, &item_id],
