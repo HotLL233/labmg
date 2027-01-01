@@ -1,0 +1,38 @@
+.native-toolbar { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px 12px; margin-bottom: 10px; }
+.native-toolbar > div, .native-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+.native-toolbar label { display: inline-flex; align-items: center; gap: 8px; font-size: 13px; color: var(--labos-muted); min-width: 0; white-space: nowrap; }
+.native-toolbar label .el-select, .native-toolbar label .el-input { width: 168px; }
+.native-toolbar .el-button, .native-actions .el-button { margin-left: 0; }
+.native-form { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px 20px; max-width: 960px; margin: 12px 0; }
+.native-form > label { display: grid; align-content: start; gap: 5px; min-width: 0; font-size: 13px; color: var(--labos-text-regular); }
+.native-wide { grid-column: 1 / -1; }
+.native-form .el-select { width: 100%; }
+.native-section { border-top: 1px solid var(--labos-border-subtle); padding-top: 12px; margin-top: 12px; }
+.native-section:first-child { border-top: 0; padding-top: 0; margin-top: 0; }
+.native-section h2 { font-size: 15px; font-weight: 600; color: var(--labos-text); margin: 0 0 8px; }
+.native-section h3, .native-permissions h3 { font-size: 13px; font-weight: 600; color: var(--labos-text); line-height: 1.45; margin: 0 0 8px; }
+.native-permissions { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+.native-permissions > section { min-width: 0; padding: 12px 14px; border-radius: 12px; background: var(--labos-surface-soft); border: 1px solid var(--labos-border-subtle); }
+.native-permissions .el-checkbox { display: flex; width: 100%; height: auto; min-height: 30px; margin: 0; }
+.native-permissions .el-checkbox__label { overflow-wrap: anywhere; white-space: normal; font-size: 13px; color: var(--labos-text-regular); }
+.native-status { white-space: pre-wrap; overflow-wrap: anywhere; color: #137333; background: #e6f4ea; padding: 7px 12px; border-radius: 8px; font-size: 13px; margin: 8px 0; }
+.native-tabs { margin-bottom: 10px; }
+.native-metrics { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; margin: 0 0 12px; }
+.native-metrics > div { padding: 12px 14px; min-width: 0; border-radius: 12px; background: var(--labos-surface-soft); border: 1px solid var(--labos-border-subtle); }
+.native-metrics dt { font-size: 12px; color: var(--labos-muted); font-weight: 500; }
+.native-metrics dd { font-size: 22px; font-weight: 600; color: var(--labos-text); margin: 4px 0 2px; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.native-modules { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+.native-module { display: flex; justify-content: space-between; align-items: center; gap: 12px; min-height: 62px; padding: 12px 14px; border: 1px solid var(--labos-border); border-radius: 12px; background: var(--labos-surface); color: var(--labos-text); text-decoration: none; transition: background-color .15s ease, border-color .15s ease, box-shadow .15s ease; }
+.native-module:hover { background: var(--labos-surface-soft); border-color: #c6dafc; box-shadow: 0 1px 4px rgba(26, 115, 232, 0.08); }
+.native-module strong { display: block; font-size: 14px; font-weight: 600; color: var(--labos-text); }
+.native-module small { display: block; font-size: 12px; color: var(--labos-muted); margin-top: 3px; }
+.native-table-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.native-table-actions .el-button { margin-left: 0; }
+@media (max-width: 1000px) { .native-metrics, .native-permissions { grid-template-columns: repeat(2, minmax(0, 1fr)); } .native-modules { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 767px) { .native-form, .native-permissions, .native-modules { grid-template-columns: minmax(0, 1fr); } .native-metrics > div { padding: 12px; } .native-toolbar label { width: 100%; justify-content: space-between; } .native-toolbar label .el-select, .native-toolbar label .el-input { flex: 1; width: auto; } .native-permissions .el-checkbox { min-height: 40px; } }
+.native-review-row { display: grid; grid-template-columns: minmax(100px, 1fr) minmax(0, 2fr) minmax(0, 2fr); gap: 12px; padding: 10px 0; border-bottom: 1px solid var(--labos-border-subtle); }
+.native-review-row dt, .native-review-row dd { margin: 0; min-width: 0; overflow-wrap: anywhere; }
+.native-review-row pre { white-space: pre-wrap; overflow-wrap: anywhere; font: inherit; font-size: 13px; line-height: 1.5; }
+.native-review .el-checkbox { height: auto; margin: 10px 0; white-space: normal; }
+.native-review .el-checkbox__label { white-space: normal; }
+@media (max-width: 767px) { .native-review-row { grid-template-columns: minmax(0, 1fr); } }

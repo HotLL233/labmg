@@ -1,0 +1,26 @@
+"""Prove installer checks external mapped DLLs before writing any file; isolated AppId and TEMP only."""
+import ctypes,hashlib,json,os,pathlib,shutil,subprocess,sys,tempfile,uuid,winreg
+helper=pathlib.Path(sys.argv[1]).resolve();source=pathlib.Path('windows/build/stage/runtime/postgresql/bin/icudt77.dll').resolve();compiler=pathlib.Path(r'D:\APP\Inno Setup 6\ISCC.exe');original=pathlib.Path('windows/installer/LabOS.iss').resolve();assert all(p.is_file() for p in [helper,source,compiler,original])
+root=pathlib.Path(tempfile.mkdtemp(prefix='labos-inno-preflight-')).resolve();assert root.is_relative_to(pathlib.Path(os.environ['TEMP']).resolve());stage=root/'stage';app=root/'app';data=root/'data';(stage/'runtime/postgresql/bin').mkdir(parents=True);(stage/'web').mkdir();(app/'runtime/postgresql/bin').mkdir(parents=True);(app/'web').mkdir();data.mkdir();shutil.copyfile(helper,stage/'LabOSUpgradePreflight.exe');shutil.copyfile(source,stage/'runtime/postgresql/bin/icudt77.dll');shutil.copyfile(source,app/'runtime/postgresql/bin/icudt77.dll');(stage/'web/index.html').write_text('NEW');(app/'web/index.html').write_text('OLD');(stage/'files.sha256.json').write_text(json.dumps([{'path':'LabOSUpgradePreflight.exe'},{'path':'runtime/postgresql/bin/icudt77.dll'},{'path':'web/index.html'}]),encoding='utf-8')
+guid=str(uuid.uuid4()).upper();name='LabOS-QA-'+guid[:8];originalGuid='D70ECCB5-6581-46E6-943B-8BB919B2EC91';text=original.read_text(encoding='utf-8-sig');assert text.count(originalGuid)==2;text=text.replace(originalGuid,guid).replace('LabOS 实验室管理',name).replace('ValueName: "LabOS"','ValueName: "'+name+'"');text=text.replace('OutputDir=..\\dist','OutputDir='+str(root)).replace('OutputBaseFilename=LabOS-Setup-{#AppVersion}-windows-x64','OutputBaseFilename=isolated-preflight');text=text.replace('SetupIconFile=..\\Launcher\\labos.ico','SetupIconFile='+str(original.parents[1]/'Launcher/labos.ico')).replace('LicenseFile=..\\使用说明.txt','LicenseFile='+str(original.parents[1]/'使用说明.txt'));lines=text.splitlines();vc=[x for x in lines if x.startswith('Filename: "{app}\\prerequisites\\vc_redist.x64.exe"')];assert len(vc)==1;text='\n'.join(x for x in lines if x!=vc[0])+'\n';iss=root/'preflight.iss';iss.write_text(text,encoding='utf-8-sig')
+origkey=r'Software\Microsoft\Windows\CurrentVersion\Uninstall\{'+originalGuid+r'}_is1';runkey=r'Software\Microsoft\Windows\CurrentVersion\Run';clonekey=r'Software\Microsoft\Windows\CurrentVersion\Uninstall\{'+guid+r'}_is1'
+def val(key,item):
+ try:
+  with winreg.OpenKey(winreg.HKEY_CURRENT_USER,key) as k:return winreg.QueryValueEx(k,item)
+ except FileNotFoundError:return None
+baseline=(val(origkey,'InstallLocation'),val(origkey,'DisplayVersion'),val(runkey,'LabOS'));assert val(clonekey,'InstallLocation') is None
+with (root/'compiler.log').open('wb') as out:r=subprocess.run([str(compiler),'/DAppVersion=0.3.2','/DStageDir='+str(stage),str(iss)],stdout=out,stderr=subprocess.STDOUT,creationflags=subprocess.CREATE_NO_WINDOW,timeout=180)
+assert r.returncode==0,(r.returncode,(root/'compiler.log').read_text(errors='replace')[-2000:]);setup=root/'isolated-preflight.exe';assert setup.is_file()
+def install(log):return subprocess.run([str(setup),'/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART','/DIR='+str(app),'/DATADIR='+str(data),'/TASKS=','/LOG='+str(root/log)],stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL,creationflags=subprocess.CREATE_NO_WINDOW,timeout=120)
+code='import ctypes,sys;ctypes.WinDLL(sys.argv[1]);print("READY",flush=True);sys.stdin.readline()';proc=subprocess.Popen([sys.executable,'-u','-c',code,str(app/'runtime/postgresql/bin/icudt77.dll')],stdin=subprocess.PIPE,stdout=subprocess.PIPE,stderr=subprocess.PIPE,text=True,creationflags=subprocess.CREATE_NO_WINDOW)
+try:
+ assert proc.stdout.readline().strip()=='READY';r=install('blocked.log');assert r.returncode!=0, 'installer must abort while an external process has the old DLL loaded';assert (app/'web/index.html').read_text()=='OLD','installer wrote before occupancy preflight';assert val(clonekey,'InstallLocation') is None;assert str(proc.pid) in (root/'blocked.log').read_text(encoding='utf-8-sig',errors='replace') or '安装未覆盖文件' in (root/'blocked.log').read_text(encoding='utf-8-sig',errors='replace');print('PASS locked DLL blocks installer before any file replacement',flush=True)
+finally:
+ if proc.poll() is None:proc.stdin.write('\n');proc.stdin.flush();proc.wait(timeout=15)
+try:
+ r=install('success.log');assert r.returncode==0,('installer failed after lock release',r.returncode,(root/'success.log').read_text(encoding='utf-8-sig',errors='replace')[-2000:]);assert (app/'web/index.html').read_text()=='NEW';assert val(clonekey,'InstallLocation') is not None;print('PASS install succeeds after only the isolated holder exits',flush=True)
+finally:
+ u=app/'unins000.exe'
+ if u.exists():
+  assert app.resolve().is_relative_to(root);r=subprocess.run([str(u),'/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART'],stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL,creationflags=subprocess.CREATE_NO_WINDOW,timeout=120);assert r.returncode==0
+assert val(clonekey,'InstallLocation') is None;assert baseline==(val(origkey,'InstallLocation'),val(origkey,'DisplayVersion'),val(runkey,'LabOS'));print('PASS existing LabOS registry and autostart unchanged',flush=True);print('SCRATCH='+str(root),flush=True)

@@ -1,0 +1,38 @@
+// https://github.com/element-plus/element-plus/blob/dev/packages/theme-chalk/src/common/var.scss
+// 自定义Element 亮色主题
+
+@forward 'element-plus/theme-chalk/src/common/var.scss' with (
+  $colors: (
+    'white': #ffffff,
+    'black': #000000,
+    'primary': (
+      'base': #1a73e8
+    ),
+    'success': (
+      'base': #1e8e3e
+    ),
+    'warning': (
+      'base': #e37400
+    ),
+    'danger': (
+      'base': #d93025
+    ),
+    'error': (
+      'base': #d93025
+    )
+  ),
+  $button: (
+    'hover-bg-color': #f1f3f4,
+    'hover-border-color': #c4c7c5,
+    'hover-text-color': #1f1f1f,
+    'border-color': #dadce0,
+    'text-color': #3c4043
+  ),
+  $messagebox: (
+    'border-radius': '20px'
+  ),
+  $popover: (
+    'padding': '12px',
+    'border-radius': '12px'
+  )
+);

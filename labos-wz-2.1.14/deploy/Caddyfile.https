@@ -1,0 +1,13 @@
+{
+    admin off
+    auto_https disable_redirects
+    skip_install_trust
+    default_sni {$LABOS_HTTPS_HOST}
+}
+
+import /etc/caddy/LabOS-http.caddy
+
+https://{$LABOS_HTTPS_HOST}:443 {
+    tls internal
+    import labos
+}
