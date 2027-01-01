@@ -1,0 +1,453 @@
+use crate::auth::AuthUser;
+use crate::error::{ajax_ok, AppError};
+use crate::handlers::materials::parse_page_params;
+use crate::state::AppState;
+use axum::{
+    extract::{Path, Query, State},
+    Json,
+};
+use serde_json::{json, Value};
+use std::collections::HashMap;
+
+pub async fn batches(
+    State(state): State<AppState>,
+    auth: AuthUser,
+    Query(q): Query<HashMap<String, String>>,
+) -> Result<Json<Value>, AppError> {
+    auth.require_any_permi(&["materials:basic", "materials:stock:view"])?;
+    let (page, size) = parse_page_params(q.get("page").map(String::as_str), q.get("pageSize").map(String::as_str), 20, 200)?;
+    let search = q.get("q").map(|s| s.trim().to_string()).unwrap_or_default();
+    let warehouse = q.get("warehouse").map(|s| s.trim().to_string()).unwrap_or_default();
+    let region_id: Option<i64> = q.get("regionId").filter(|s| !s.trim().is_empty()).and_then(|s| s.trim().parse().ok());
+    let category_id: Option<i64> = q.get("categoryId").filter(|s| !s.trim().is_empty()).and_then(|s| s.trim().parse().ok());
+    let catalog_id: Option<i64> = q.get("catalogId").filter(|s| !s.trim().is_empty()).and_then(|s| s.trim().parse().ok());
+
+    let viewer = !auth.has_permi("materials:basic");
+    let show_amount = !viewer && auth.has_permi("materials:amount:read");
+    let detailed = !q.get("mode").map(String::as_str).unwrap_or("").eq_ignore_ascii_case("compact");
+
+    let res = state
+        .db
+        .run(move |conn| {
+            let mut scope_regions: Option<Vec<i64>> = None;
+            let mut scope_warehouses: Option<Vec<String>> = None;
+            if viewer {
+                let scope_text: String = conn
+                    .query_opt(
+                        "SELECT wz_inventory_scope::text FROM sys_role WHERE role_key = 'INVENTORY_VIEWER' AND status = '0' AND del_flag = '0'",
+                        &[],
+                    )?
+                    .and_then(|r| r.get::<_, Option<String>>(0))
+                    .unwrap_or_else(|| "{}".into());
+                let scope: Value = serde_json::from_str(&scope_text).unwrap_or_else(|_| json!({}));
+                let mode = scope.get("mode").and_then(|v| v.as_str()).unwrap_or("none");
+                if mode == "none" {
+                    return Ok(json!({ "items": [], "total": 0, "page": page, "pageSize": size }));
+                }
+                if mode == "selected" {
+                    let rids: Vec<i64> = scope
+                        .get("regionIds")
+                        .and_then(|v| v.as_array())
+                        .map(|a| a.iter().filter_map(|x| x.as_i64()).collect())
+                        .unwrap_or_default();
+                    let whs: Vec<String> = scope
+                        .get("warehouses")
+                        .and_then(|v| v.as_array())
+                        .map(|a| a.iter().filter_map(|x| x.as_str().map(String::from)).collect())
+                        .unwrap_or_default();
+                    if !rids.is_empty() {
+                        scope_regions = Some(rids);
+                    }
+                    if !whs.is_empty() {
+                        scope_warehouses = Some(whs);
+                    }
+                }
+            }
+
+            let viewer_only_active = if viewer { " AND m.active = true" } else { "" };
+            let mfr_group = if detailed { ", s.manufacturer" } else { "" };
+            let mfr_sel = if detailed { "s.manufacturer" } else { "''::text" };
+            let filter_sql = format!(
+                " WHERE ($1 = '' OR strpos(lower(concat_ws(' ', m.code, m.name, m.specification, s.batch, s.location, c.name, g.name)), lower($1)) > 0) \
+                 AND ($2 = '' OR s.warehouse = $2) \
+                 AND ($3::bigint IS NULL OR s.region_id = $3) \
+                 AND ($4::bigint IS NULL OR m.category_id = $4) \
+                 AND ($5::bigint IS NULL OR s.material_id = $5) \
+                 AND ($6::bigint[] IS NULL OR s.region_id = ANY($6)) \
+                 AND ($7::text[] IS NULL OR s.warehouse = ANY($7)) \
+                 {viewer_only_active}"
+            );
+
+            let from_sql = format!(
+                " FROM lab_stock s \
+                 JOIN lab_material m ON m.id = s.material_id \
+                 LEFT JOIN lab_material_category c ON c.id = m.category_id \
+                 LEFT JOIN lab_material_region g ON g.id = s.region_id \
+                 LEFT JOIN lab_material_threshold t ON t.material_id = m.id \
+                 LEFT JOIN lab_stock_location pl ON pl.material_id = s.material_id \
+                   AND pl.region_id IS NOT DISTINCT FROM s.region_id \
+                   AND pl.warehouse = s.warehouse AND pl.batch = s.batch \
+                   AND pl.expiry_date IS NOT DISTINCT FROM s.expiry_date \
+                 {filter_sql}"
+            );
+            let group_sql = format!(
+                " GROUP BY m.id, c.name, g.name, s.region_id, s.warehouse, s.batch, s.expiry_date, \
+                 t.min_stock_m, t.expiry_warning_days, pl.version, pl.conflicted{mfr_group}"
+            );
+
+            let count_sql = format!("SELECT count(*) FROM (SELECT min(s.id){from_sql}{group_sql}) stock_groups");
+            let total: i64 = conn
+                .query_one(
+                    &count_sql,
+                    &[&search, &warehouse, &region_id, &category_id, &catalog_id, &scope_regions, &scope_warehouses],
+                )?
+                .get(0);
+
+            let offset = (page - 1) * size;
+            let select_sql = format!(
+                "SELECT min(s.id), m.id, m.code, m.name, m.specification, m.unit, m.active, \
+                 m.category_id, COALESCE(c.name, ''), m.tracking_mode, COALESCE(m.remark, ''), \
+                 s.region_id, COALESCE(g.name, ''), s.warehouse, s.batch, COALESCE(s.expiry_date::text, ''), \
+                 {mfr_sel}, sum(s.qty_m)::bigint, sum(s.amount_cents)::bigint, \
+                 CASE WHEN sum(s.qty_m) > 0 AND min(s.opened_date) = max(s.opened_date) THEN min(s.opened_date)::text END, \
+                 max(s.version), COALESCE(pl.version, max(s.location_version)), COALESCE(pl.conflicted, false), \
+                 CASE WHEN min(s.location) = max(s.location) THEN min(s.location) ELSE '' END, \
+                 CASE WHEN min(s.note) = max(s.note) THEN min(s.note) ELSE '' END, \
+                 COALESCE((SELECT sum(z.qty_m) FROM lab_stock z WHERE z.material_id = m.id), 0)::bigint, \
+                 t.min_stock_m, t.expiry_warning_days, \
+                 (t.min_stock_m IS NOT NULL AND COALESCE((SELECT sum(z.qty_m) FROM lab_stock z WHERE z.material_id = m.id), 0) < t.min_stock_m), \
+                 (t.expiry_warning_days IS NOT NULL AND s.expiry_date IS NOT NULL AND s.expiry_date <= CURRENT_DATE + t.expiry_warning_days), \
+                 (s.expiry_date IS NOT NULL AND s.expiry_date < CURRENT_DATE), \
+                 COALESCE(m.material_type, '') \
+                 {from_sql}{group_sql} ORDER BY min(s.id) DESC LIMIT $8 OFFSET $9"
+            );
+
+            let rows = conn.query(
+                &select_sql,
+                &[&search, &warehouse, &region_id, &category_id, &catalog_id, &scope_regions, &scope_warehouses, &size, &offset],
+            )?;
+
+            let items: Vec<Value> = rows
+                .into_iter()
+                .map(|r| {
+                    let qty_m: i64 = r.get(17);
+                    let amount_cents: i64 = r.get(18);
+                    let mut obj = json!({
+                        "id": r.get::<_, i64>(0),
+                        "catalogId": r.get::<_, i64>(1),
+                        "code": r.get::<_, String>(2),
+                        "name": r.get::<_, String>(3),
+                        "spec": r.get::<_, String>(4),
+                        "unit": r.get::<_, String>(5),
+                        "active": r.get::<_, bool>(6),
+                        "categoryId": r.get::<_, Option<i64>>(7),
+                        "categoryName": r.get::<_, String>(8),
+                        "trackingMode": r.get::<_, String>(9),
+                        "catalogRemark": r.get::<_, String>(10),
+                        "regionId": r.get::<_, Option<i64>>(11),
+                        "regionName": r.get::<_, String>(12),
+                        "warehouse": r.get::<_, String>(13),
+                        "batch": r.get::<_, String>(14),
+                        "expiryDate": r.get::<_, String>(15),
+                        "manufacturer": r.get::<_, String>(16),
+                        "qtyM": qty_m,
+                        "openedDate": r.get::<_, Option<String>>(19),
+                        "location": r.get::<_, String>(23),
+                        "note": r.get::<_, String>(24),
+                        "expiryWarning": r.get::<_, bool>(29),
+                        "expired": r.get::<_, bool>(30),
+                        "materialType": r.get::<_, String>(31),
+                    });
+                    if !viewer {
+                        obj["version"] = json!(r.get::<_, i32>(20));
+                        obj["locationVersion"] = json!(r.get::<_, i32>(21));
+                        obj["locationConflict"] = json!(r.get::<_, bool>(22));
+                        obj["stockQtyM"] = json!(r.get::<_, i64>(25));
+                        obj["minStockM"] = json!(r.get::<_, Option<i64>>(26));
+                        obj["expiryWarningDays"] = json!(r.get::<_, Option<i32>>(27));
+                        obj["lowStock"] = json!(r.get::<_, bool>(28));
+                        obj["borrowedQtyM"] = json!(0);
+                        obj["damagedQtyM"] = json!(0);
+                        obj["lostQtyM"] = json!(0);
+                        obj["ownedQtyM"] = json!(qty_m);
+                        obj["trackedAssetsQtyM"] = json!(qty_m);
+                        if show_amount {
+                            obj["amountCents"] = json!(amount_cents);
+                        }
+                    }
+                    obj
+                })
+                .collect();
+
+            Ok(json!({ "items": items, "total": total, "page": page, "pageSize": size }))
+        })
+        .await?;
+
+    Ok(ajax_ok(res))
+}
+
+pub async fn movements(
+    State(state): State<AppState>,
+    auth: AuthUser,
+    Query(q): Query<HashMap<String, String>>,
+) -> Result<Json<Value>, AppError> {
+    auth.require_any_permi(&["materials:read"])?;
+    let (page, size) = parse_page_params(q.get("page").map(String::as_str), q.get("pageSize").map(String::as_str), 20, 200)?;
+    let search = q.get("q").map(|s| s.trim().to_string()).unwrap_or_default();
+    let warehouse = q.get("warehouse").map(|s| s.trim().to_string()).unwrap_or_default();
+    let mv_type = q.get("type").map(|s| s.trim().to_string()).unwrap_or_default();
+    let stock_id: Option<i64> = q.get("stockId").filter(|s| !s.trim().is_empty()).and_then(|s| s.trim().parse().ok());
+    let catalog_id: Option<i64> = q.get("catalogId").filter(|s| !s.trim().is_empty()).and_then(|s| s.trim().parse().ok());
+    let show_amount = auth.has_permi("materials:amount:read");
+
+    let res = state
+        .db
+        .run(move |conn| {
+            let from_sql = " FROM lab_movement m \
+                 JOIN lab_stock s ON s.id = m.stock_id \
+                 JOIN lab_material c ON c.id = s.material_id \
+                 LEFT JOIN lab_material_region g ON g.id = s.region_id \
+                 WHERE ($1 = '' OR strpos(lower(concat_ws(' ', c.code, c.name, c.specification)), lower($1)) > 0) \
+                 AND ($2 = '' OR s.warehouse = $2) \
+                 AND ($3 = '' OR split_part(m.source, ':', 1) = $3) \
+                 AND ($4::bigint IS NULL OR s.id = $4) \
+                 AND ($5::bigint IS NULL OR s.material_id = $5)";
+            let total: i64 = conn
+                .query_one(&format!("SELECT count(*){from_sql}"), &[&search, &warehouse, &mv_type, &stock_id, &catalog_id])?
+                .get(0);
+            let offset = (page - 1) * size;
+            let rows = conn.query(
+                &format!(
+                    "SELECT m.id, m.stock_id, s.material_id, c.code, c.name, c.specification, c.unit, \
+                     s.warehouse, COALESCE(g.name, ''), s.batch, m.qty_m, m.amount_cents, m.source, \
+                     COALESCE(m.location_snapshot, ''), m.created_at::text \
+                     {from_sql} ORDER BY m.id DESC LIMIT $6 OFFSET $7"
+                ),
+                &[&search, &warehouse, &mv_type, &stock_id, &catalog_id, &size, &offset],
+            )?;
+            let items: Vec<Value> = rows
+                .into_iter()
+                .map(|r| {
+                    let mut obj = json!({
+                        "id": r.get::<_, i64>(0),
+                        "stockId": r.get::<_, i64>(1),
+                        "catalogId": r.get::<_, i64>(2),
+                        "code": r.get::<_, String>(3),
+                        "name": r.get::<_, String>(4),
+                        "spec": r.get::<_, String>(5),
+                        "unit": r.get::<_, String>(6),
+                        "warehouse": r.get::<_, String>(7),
+                        "regionName": r.get::<_, String>(8),
+                        "batch": r.get::<_, String>(9),
+                        "qtyM": r.get::<_, i64>(10),
+                        "source": r.get::<_, String>(12),
+                        "note": r.get::<_, String>(13),
+                        "createdAt": r.get::<_, String>(14),
+                    });
+                    if show_amount {
+                        obj["amountCents"] = json!(r.get::<_, i64>(11));
+                    }
+                    obj
+                })
+                .collect();
+            Ok(json!({ "items": items, "total": total, "page": page, "pageSize": size }))
+        })
+        .await?;
+
+    Ok(ajax_ok(res))
+}
+
+pub async fn specifications(
+    State(state): State<AppState>,
+    auth: AuthUser,
+    Query(q): Query<HashMap<String, String>>,
+) -> Result<Json<Value>, AppError> {
+    auth.require_any_permi(&["materials:basic", "materials:stock:view"])?;
+    let (page, size) = parse_page_params(q.get("page").map(String::as_str), q.get("pageSize").map(String::as_str), 20, 200)?;
+    let search = q.get("q").map(|s| s.trim().to_string()).unwrap_or_default();
+    let warehouse = q.get("warehouse").map(|s| s.trim().to_string()).unwrap_or_default();
+    let show_amount = auth.has_permi("materials:basic") && auth.has_permi("materials:amount:read");
+
+    let res = state
+        .db
+        .run(move |conn| {
+            let group_sql = " FROM lab_stock s JOIN lab_material m ON m.id = s.material_id \
+                WHERE ($1 = '' OR strpos(lower(concat_ws(' ', m.name, m.specification, m.code)), lower($1)) > 0) \
+                AND ($2 = '' OR s.warehouse = $2) \
+                GROUP BY lower(btrim(m.name)), lower(btrim(m.specification)), lower(btrim(m.unit)), m.tracking_mode";
+            let total: i64 = conn
+                .query_one(&format!("SELECT count(*) FROM (SELECT min(m.id){group_sql}) specs"), &[&search, &warehouse])?
+                .get(0);
+            let offset = (page - 1) * size;
+            let rows = conn.query(
+                &format!(
+                    "SELECT min(m.id), min(m.name), min(m.specification), min(m.unit), m.tracking_mode, \
+                     sum(s.qty_m)::bigint, sum(s.amount_cents)::bigint, count(DISTINCT s.id)::bigint \
+                     {group_sql} ORDER BY min(m.id) DESC LIMIT $3 OFFSET $4"
+                ),
+                &[&search, &warehouse, &size, &offset],
+            )?;
+            let items: Vec<Value> = rows
+                .into_iter()
+                .map(|r| {
+                    let mut obj = json!({
+                        "id": r.get::<_, i64>(0),
+                        "name": r.get::<_, String>(1),
+                        "spec": r.get::<_, String>(2),
+                        "unit": r.get::<_, String>(3),
+                        "trackingMode": r.get::<_, String>(4),
+                        "qtyM": r.get::<_, i64>(5),
+                        "batchCount": r.get::<_, i64>(7),
+                    });
+                    if show_amount {
+                        obj["amountCents"] = json!(r.get::<_, i64>(6));
+                    }
+                    obj
+                })
+                .collect();
+            Ok(json!({ "items": items, "total": total, "page": page, "pageSize": size }))
+        })
+        .await?;
+    Ok(ajax_ok(res))
+}
+
+pub async fn position(
+    State(state): State<AppState>,
+    auth: AuthUser,
+    Query(q): Query<HashMap<String, String>>,
+) -> Result<Json<Value>, AppError> {
+    auth.require_any_permi(&["materials:read", "materials:basic"])?;
+    let catalog_id: i64 = q.get("catalogId").and_then(|s| s.parse().ok()).unwrap_or(0);
+    let region_id: i64 = q.get("regionId").and_then(|s| s.parse().ok()).unwrap_or(0);
+    let warehouse = q.get("warehouse").map(String::as_str).unwrap_or("").trim().to_string();
+    let batch = q.get("batch").map(String::as_str).unwrap_or("").trim().to_string();
+    let expiry_date = q.get("expiryDate").map(String::as_str).unwrap_or("").trim().to_string();
+    let res = state
+        .db
+        .run(move |conn| {
+            let row = conn.query_opt(
+                "SELECT id, qty_m, COALESCE(location, ''), COALESCE(location_version, 1) \
+                 FROM lab_stock WHERE material_id = $1 AND region_id = $2 AND warehouse = $3 \
+                 AND batch = $4 AND COALESCE(expiry_date::text, '') = $5 ORDER BY id LIMIT 1",
+                &[&catalog_id, &region_id, &warehouse, &batch, &expiry_date],
+            )?;
+            Ok(match row {
+                Some(r) => json!({
+                    "exists": true,
+                    "stockId": r.get::<_, i64>(0),
+                    "qtyM": r.get::<_, i64>(1),
+                    "location": r.get::<_, String>(2),
+                    "locationVersion": r.get::<_, i32>(3),
+                }),
+                None => json!({ "exists": false, "location": "", "locationVersion": 1, "qtyM": 0 }),
+            })
+        })
+        .await?;
+    Ok(ajax_ok(res))
+}
+
+pub async fn units(
+    State(state): State<AppState>,
+    auth: AuthUser,
+    Query(q): Query<HashMap<String, String>>,
+) -> Result<Json<Value>, AppError> {
+    auth.require_any_permi(&["materials:basic", "materials:read"])?;
+    let (page, size) = parse_page_params(q.get("page").map(String::as_str), q.get("pageSize").map(String::as_str), 20, 200)?;
+    let search = q.get("q").map(|s| s.trim().to_string()).unwrap_or_default();
+    let res = state
+        .db
+        .run(move |conn| {
+            let from_sql = " FROM lab_stock_unit u JOIN lab_stock s ON s.id = u.stock_id JOIN lab_material m ON m.id = s.material_id \
+                            WHERE ($1 = '' OR strpos(lower(concat_ws(' ', u.code, m.name, m.code, s.batch)), lower($1)) > 0)";
+            let total: i64 = conn.query_one(&format!("SELECT count(*){from_sql}"), &[&search])?.get(0);
+            let offset = (page - 1) * size;
+            let rows = conn.query(
+                &format!(
+                    "SELECT u.id, u.stock_id, u.code, u.state, COALESCE(s.location, ''), \
+                     m.name, m.specification, m.unit, s.warehouse, s.batch \
+                     {from_sql} ORDER BY u.id DESC LIMIT $2 OFFSET $3"
+                ),
+                &[&search, &size, &offset],
+            )?;
+            let items: Vec<Value> = rows
+                .into_iter()
+                .map(|r| {
+                    json!({
+                        "id": r.get::<_, i64>(0),
+                        "stockId": r.get::<_, i64>(1),
+                        "code": r.get::<_, String>(2),
+                        "status": r.get::<_, String>(3),
+                        "location": r.get::<_, String>(4),
+                        "name": r.get::<_, String>(5),
+                        "spec": r.get::<_, String>(6),
+                        "unit": r.get::<_, String>(7),
+                        "warehouse": r.get::<_, String>(8),
+                        "batch": r.get::<_, String>(9),
+                    })
+                })
+                .collect();
+            Ok(json!({ "items": items, "total": total, "page": page, "pageSize": size }))
+        })
+        .await?;
+    Ok(ajax_ok(res))
+}
+
+pub async fn unit_movements(
+    State(state): State<AppState>,
+    auth: AuthUser,
+    Path(id): Path<i64>,
+) -> Result<Json<Value>, AppError> {
+    auth.require_any_permi(&["materials:read", "materials:basic"])?;
+    let rows = state
+        .db
+        .run(move |conn| {
+            let list = conn.query(
+                "SELECT m.id, m.qty_m, m.source, COALESCE(m.location_snapshot, ''), m.created_at::text \
+                 FROM lab_movement m JOIN lab_stock_unit u ON u.stock_id = m.stock_id \
+                 WHERE u.id = $1 ORDER BY m.id DESC LIMIT 50",
+                &[&id],
+            )?;
+            Ok(list
+                .into_iter()
+                .map(|r| {
+                    json!({
+                        "id": r.get::<_, i64>(0),
+                        "qtyM": r.get::<_, i64>(1),
+                        "source": r.get::<_, String>(2),
+                        "note": r.get::<_, String>(3),
+                        "createdAt": r.get::<_, String>(4),
+                    })
+                })
+                .collect::<Vec<_>>())
+        })
+        .await?;
+    Ok(ajax_ok(json!({ "items": rows })))
+}
+
+pub async fn put_location(
+    State(state): State<AppState>,
+    auth: AuthUser,
+    Json(body): Json<Value>,
+) -> Result<Json<Value>, AppError> {
+    auth.require_any_permi(&["materials:read", "materials:basic"])?;
+    let catalog_id = body.get("catalogId").and_then(|v| v.as_i64()).unwrap_or(0);
+    let region_id = body.get("regionId").and_then(|v| v.as_i64()).unwrap_or(0);
+    let warehouse = body.get("warehouse").and_then(|v| v.as_str()).unwrap_or("").trim().to_string();
+    let batch = body.get("batch").and_then(|v| v.as_str()).unwrap_or("").trim().to_string();
+    let expiry_date = body.get("expiryDate").and_then(|v| v.as_str()).unwrap_or("").trim().to_string();
+    let location = body.get("location").and_then(|v| v.as_str()).unwrap_or("").trim().to_string();
+    let loc_ret = location.clone();
+    state
+        .db
+        .run(move |conn| {
+            conn.execute(
+                "UPDATE lab_stock SET location = $1, location_version = location_version + 1 \
+                 WHERE material_id = $2 AND region_id = $3 AND warehouse = $4 AND batch = $5 \
+                 AND COALESCE(expiry_date::text, '') = $6",
+                &[&location, &catalog_id, &region_id, &warehouse, &batch, &expiry_date],
+            )?;
+            Ok(())
+        })
+        .await?;
+    Ok(ajax_ok(json!({ "location": loc_ret })))
+}
