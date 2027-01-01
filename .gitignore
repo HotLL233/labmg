@@ -12,3 +12,12 @@
 !.env.example
 *.log
 /.workbuddy/
+*.xls
+*.XLS
+*.xlsx
+*.csv
+*.dump
+*.bak
+交接文档*.md
+aoci*
+reference/

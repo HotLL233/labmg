@@ -1,0 +1,2 @@
+ALTER TABLE lab_request
+    ADD COLUMN IF NOT EXISTS collaborative_open BOOLEAN NOT NULL DEFAULT FALSE;
